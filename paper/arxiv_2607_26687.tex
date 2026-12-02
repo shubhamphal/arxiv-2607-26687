@@ -1,0 +1,898 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{array}
+\usepackage[expansion=false]{microtype}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[margin=1.1in]{geometry}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\emergencystretch}{1.5em}
+\raggedbottom
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\leandus}{\textunderscore\allowbreak}
+\newcommand{\leandecl}[2]{{\let\_\leandus\texttt{#1}} (line~#2)}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\cE}{\mathcal{E}}
+\newcommand{\cL}{\mathcal{L}}
+\newcommand{\cU}{\mathcal{U}}
+\newcommand{\cW}{\mathcal{W}}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\Boch}{\mathrm{Boch}}
+\newcommand{\dec}{\mathrm{dec}}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\mrg}{\mathrm{mrg}}
+\newcommand{\raw}{\mathrm{raw}}
+\newcommand{\spn}{\mathrm{span}}
+\newcommand{\rng}{\mathrm{range}}
+
+\title[Graphon Representation Property in Banach Spaces]{A Complete Banach-Space Characterization of the Graphon Representation Property}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+\date{December 2026}
+
+\subjclass[2020]{Primary 46B22; Secondary 05C80, 46B20, 46G10}
+\keywords{Graphon representation property, Banach-valued graph limits, Radon--Nikod\'ym property, weak sequential completeness, Hilbert--Schmidt operators, Frieze--Kannan regularity, Lean~4 formalization}
+
+\begin{document}
+
+\begin{abstract}
+Let $X$ be a real Banach space. Following Otsuka (\texttt{arXiv:2607.26687v1}), $X$ has the \emph{graphon representation property} if for every sequence $(G_n)_{n \ge 0}$ of finite symmetric $X$-decorated graphs that is uniformly bounded in $L^p$ for every finite $p \ge 1$ and whose homomorphism densities converge against every finite simple undirected $X^*$-decorated test graph, there exists a symmetric Bochner-measurable graphon $W : [0,1]^2 \to X$ belonging to $\bigcap_{1 \le p < \infty} L^p([0,1]^2; X)$ that reproduces all limiting homomorphism densities. Otsuka proved that weak sequential completeness and the Radon--Nikod\'ym property are both necessary, established sufficiency under additional structural hypotheses (separable dual, Banach lattices, and dual Banach spaces), and left open in Remark~4.6 whether weak sequential completeness and the Radon--Nikod\'ym property suffice in general. We resolve this problem in full: a real Banach space has the graphon representation property if and only if it is weakly sequentially complete and has the Radon--Nikod\'ym property. In particular, there exists no weakly sequentially complete real Banach space with the Radon--Nikod\'ym property that fails the graphon representation property. The sufficiency proof combines a simultaneous Frieze--Kannan regularity extraction of envelope-dominated scalar limit kernels, a real Hilbert--Schmidt odd-path spectral approximation theorem in $L^2([0,1]^2)$, an orthogonal-projection and sublevel-set Radon--Nikod\'ym patching construction built from odd cycles and two-path theta graphs, and a single-edge weak-sequential-completeness induction. All main results, including both directions of the characterization, have been formally verified in Lean~4 with Mathlib.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and Main Results}\label{sec:intro}
+
+\subsection{Background and problem statement}
+In the classical theory of dense graph limits initiated by Lov\'asz and Szegedy~\cite{LS2006} and developed by Borgs, Chayes, Lov\'asz, S\'os, and Vesztergombi~\cite{BCLSV2008} (see Lov\'asz~\cite{Lovasz2012} for a comprehensive monograph treatment), every homomorphism-convergent sequence of finite simple graphs is represented by a symmetric measurable kernel $W : [0,1]^2 \to [0,1]$, called a \emph{graphon}, which is unique up to measure-preserving transformation~\cite{BCL2010}. Extensions to unbounded scalar kernels under uniform $L^p$ bounds~\cite{BCCZ2019} and to compact or Banach-space edge decorations via weak-$^*$ functional-analytic methods~\cite{KKLS2022} reveal a close interplay between combinatorial regularity and the geometry of the target space.
+
+Recently, Otsuka~\cite{Otsuka2026} formulated and systematically investigated the \emph{graphon representation property} for graphs whose edges carry values in a real Banach space~$X$, tested against finite simple graphs whose edges carry continuous linear functionals in the dual space~$X^*$, in the natural unbounded regime of uniform $L^p$ moment bounds for all finite $p \in [1, \infty)$. To state the problem and our results precisely, write $I = [0,1]$ equipped with Lebesgue probability measure~$\lambda$, and write $\lambda^{\otimes k}$ for the product Lebesgue measure on~$I^k$ (in particular, $\lambda^{\otimes 2}$ on $I^2 = [0,1]^2$). Throughout, $X$ denotes a real Banach space with norm $\|\cdot\|_X$ and continuous dual $X^* = \cL(X, \R)$.
+
+\begin{definition}[Decorated graphs, densities, and moments; cf.~{\cite[Section~2]{Otsuka2026}}]\label{def:graphs}
+Let $X$ be a real Banach space.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item An \emph{$X$-decorated target graph} (\leandecl{Target}{67}) is a pair $G = (N, g)$ consisting of a positive integer $N \ge 1$ and a symmetric edge-weight matrix $g : [N] \times [N] \to X$, where $[N] = \{0, 1, \dots, N - 1\}$ and $g(i, j) = g(j, i)$ for all $i, j \in [N]$.
+\item An \emph{$X^*$-decorated simple test graph} (\leandecl{Test}{73}) is a triple $F = (k, E(F), \ell)$ consisting of a nonnegative integer $k \ge 0$, a set of ordered pairs $E(F) \subseteq \{(a, b) \in [k]^2 : a < b\}$, and an edge-labelling $\ell : E(F) \to X^*$.
+\item The \emph{homomorphism density} (\leandecl{density}{84}) of $F$ in $G$ is
+\[
+  t(F, G) = \frac{1}{N^k} \sum_{v : [k] \to [N]} \prod_{e = (a, b) \in E(F)} \langle \ell(e), g(v(a), v(b)) \rangle,
+\]
+with the convention that an empty product equals~$1$ (so $t(F, G) = 1$ when $E(F) = \varnothing$).
+\item For $p \in [1, \infty)$, the \emph{$p$-th moment} (\leandecl{moment}{89}) of $G = (N, g)$ is
+\[
+  M_p(G) = \frac{1}{N^2} \sum_{i \in [N]} \sum_{j \in [N]} \|g(i, j)\|_X^p.
+\]
+\end{enumerate}
+\end{definition}
+
+\begin{definition}[Bochner graphons and graphon representation property; {\cite[Definition~2.2]{Otsuka2026}}]\label{def:grp}
+Let $X$ be a real Banach space.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item An \emph{$X$-valued \textup{(}Bochner\textup{)} graphon} (\leandecl{IsGraphon}{97}) is a map $W : I^2 \to X$ that is $\lambda^{\otimes 2}$-strongly measurable (in the sense of Bochner, that is, a $\lambda^{\otimes 2}$-almost everywhere limit of countably valued measurable functions), almost everywhere symmetric in that $W(x, y) = W(y, x)$ for $\lambda^{\otimes 2}$-almost every $(x, y) \in I^2$, and belongs to $L^p(I^2; X)$ for every $p \in [1, \infty)$:
+\[
+  \|W\|_{L^p(I^2; X)} = \left( \int_{I^2} \|W(z)\|_X^p \, d\lambda^{\otimes 2}(z) \right)^{1/p} < \infty.
+\]
+We write $\cW_{\Boch}(X)$ for the class of all $X$-valued Bochner graphons. Since every simple test graph $F = (k, E(F), \ell)$ has distinct endpoints on each edge, H\"older's inequality implies that for every $W \in \cW_{\Boch}(X)$ the \emph{graphon homomorphism density} (\leandecl{graphonDensity}{93})
+\[
+  t(F, W) = \int_{I^k} \prod_{e = (a, b) \in E(F)} \langle \ell(e), W(x_a, x_b) \rangle \, d\lambda^{\otimes k}(x)
+\]
+is well defined and finite, as the integrand belongs to $L^1(I^k)$.
+\item A real Banach space $X$ has the \emph{graphon representation property} (\leandecl{Represents}{102}) if for every sequence $(G_n)_{n \ge 0}$ of $X$-decorated target graphs such that
+\begin{itemize}[leftmargin=1.8em]
+\item for every $p \in [1, \infty)$ there exists $C_p < \infty$ satisfying $M_p(G_n) \le C_p$ for all $n \ge 0$, and
+\item for every $X^*$-decorated simple test graph~$F$ the scalar sequence $(t(F, G_n))_{n \ge 0}$ converges to a limit $L(F) \in \R$,
+\end{itemize}
+there exists $W \in \cW_{\Boch}(X)$ such that $L(F) = t(F, W)$ for every $X^*$-decorated simple test graph~$F$.
+\end{enumerate}
+\end{definition}
+
+\begin{definition}[Weak sequential completeness and the Radon--Nikod\'ym property]\label{def:wsc-rnp}
+Let $X$ be a real Banach space.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item The space $X$ is \emph{weakly sequentially complete} (\leandecl{WeaklySeqComplete}{109}) if for every sequence $(x_n)_{n \ge 0}$ in~$X$ such that $(\langle \varphi, x_n \rangle)_{n \ge 0}$ is Cauchy (equivalently, convergent) in~$\R$ for every $\varphi \in X^*$, there exists $x \in X$ with $\lim_{n \to \infty} \langle \varphi, x_n \rangle = \langle \varphi, x \rangle$ for every $\varphi \in X^*$.
+\item The space $X$ has the \emph{Radon--Nikod\'ym property} (\leandecl{HasRNP}{115}) if for every bounded linear operator $T : L^1(I) \to X$ there exists a $\lambda$-strongly measurable essentially bounded function $g \in L^\infty(I; X)$ such that
+\[
+  T(f) = \int_I f(x) g(x) \, d\lambda(x) \qquad \text{for all } f \in L^1(I),
+\]
+where the integral is the Bochner integral in~$X$. By classical vector-measure theory \cite[Theorem~III.1.5 and Chapter~III]{DU1977} (see also \cite[Chapter~2]{Pisier2016} and \cite[Theorems~3.2 and~3.3]{Otsuka2026}), this operator representation property on $(I, \lambda)$ is equivalent to the Radon--Nikod\'ym property of~$X$ with respect to every finite measure space.
+\end{enumerate}
+\end{definition}
+
+In \cite[Section~3]{Otsuka2026}, Otsuka established that every real Banach space with the graphon representation property is both weakly sequentially complete and possesses the Radon--Nikod\'ym property (see \cite[Proposition~3.1, Theorem~3.6, and Corollary~3.9]{Otsuka2026}). In the converse direction, Otsuka proved the equivalence of the graphon representation property with the conjunction of weak sequential completeness and the Radon--Nikod\'ym property within several important structural classes of Banach spaces \cite[Section~4]{Otsuka2026}:
+\begin{itemize}[leftmargin=1.8em]
+\item spaces with separable dual~$X^*$, including all reflexive spaces \cite[Theorem~4.1]{Otsuka2026};
+\item separable weakly sequentially complete spaces isomorphic to a dual space~$B^*$ \cite[Theorem~4.3]{Otsuka2026};
+\item Banach lattices, where the Radon--Nikod\'ym property automatically excludes~$c_0$ and therefore implies weak sequential completeness, using Talagrand's duality theorem~\cite{Talagrand1981} \cite[Theorem~4.4]{Otsuka2026}; and
+\item general dual Banach spaces \cite[Theorem~4.5]{Otsuka2026}.
+\end{itemize}
+
+For uniformly $L^\infty$-bounded target graph sequences ($\sup_n \max_{i,j} \|g_n(i, j)\|_X < \infty$), Otsuka also introduced the \emph{bounded graphon representation property} and characterized it via weak-$^*$ representation in~$X^{**}$ together with control by test graphs containing pairs of nonadjacent labelled edges \cite[Section~5, Theorem~5.3]{Otsuka2026}. However, for the full unbounded graphon representation property of Definition~\ref{def:grp}, Otsuka concluded \cite[Section~4.3, Remark~4.6]{Otsuka2026} by observing that a characterization for general Banach spaces remained open, and in particular asking whether there exists a weakly sequentially complete Banach space with the Radon--Nikod\'ym property that does not have the graphon representation property.
+
+\subsection{Main results}
+Our main result shows that no additional structural hypothesis on~$X$ is needed: weak sequential completeness and the Radon--Nikod\'ym property together are both necessary and sufficient for the graphon representation property in full generality.
+
+\begin{theorem}[Complete characterization; \leandecl{represents\_iff}{8242}]\label{thm:iff}
+Let $X$ be any real Banach space. Then $X$ has the graphon representation property if and only if $X$ is weakly sequentially complete and has the Radon--Nikod\'ym property.
+\end{theorem}
+
+As an immediate consequence, we answer the open question in \cite[Remark~4.6]{Otsuka2026} in the negative.
+
+\begin{corollary}[Negative resolution of {\cite[Remark~4.6]{Otsuka2026}}; \leandecl{arxiv\_2607\_26687}{8251}]\label{cor:main}
+There does not exist a real Banach space $X$ that is weakly sequentially complete, possesses the Radon--Nikod\'ym property, and fails to have the graphon representation property.
+\end{corollary}
+
+Theorem~\ref{thm:iff} is obtained by combining the following general sufficiency theorem---which is the principal new contribution of this paper and also preserves the sharp uniform $L^p$ moment bounds---with the necessity theorem of Otsuka~\cite{Otsuka2026}.
+
+\begin{theorem}[General sufficiency; \leandecl{represents\_of\_wsc\_of\_hasRNP}{6140}]\label{thm:suff}
+Let $X$ be a weakly sequentially complete real Banach space with the Radon--Nikod\'ym property. Then $X$ has the graphon representation property. Moreover, in the construction, if $(G_n)_{n \ge 0}$ is a homomorphism-convergent sequence of $X$-decorated target graphs satisfying $\sup_{n \ge 0} M_p(G_n) \le C_p < \infty$ for every $p \in [1, \infty)$, the representing graphon $W \in \cW_{\Boch}(X)$ takes values in the closed linear span $E \subseteq X$ of all edge decorations of $(G_n)_{n \ge 0}$ and satisfies
+\begin{equation}\label{eq:moment-pres}
+  \int_{I^2} \|W(z)\|_X^p \, d\lambda^{\otimes 2}(z) \le C_p \qquad \text{for every } p \in [1, \infty).
+\end{equation}
+\end{theorem}
+
+\begin{theorem}[Necessity; Otsuka {\cite[Section~3]{Otsuka2026}}; \leandecl{wsc\_of\_represents}{6801} and \leandecl{hasRNP\_of\_represents}{7581}]\label{thm:nec}
+Let $X$ be a real Banach space with the graphon representation property. Then $X$ is weakly sequentially complete and has the Radon--Nikod\'ym property.
+\end{theorem}
+
+\begin{remark}[New classes of Banach spaces with the graphon representation property]\label{rem:bd}
+Theorem~\ref{thm:suff} applies to genuinely non-classical Banach spaces lying strictly outside all of the structural regimes of \cite[Theorems~4.1, 4.3, 4.4, and~4.5]{Otsuka2026}. Most notably, Bourgain and Delbaen~\cite{BD1980} constructed infinite-dimensional separable $\cL_\infty$-spaces~$X$ possessing both the Schur property (every weakly Cauchy sequence converges in norm, hence $X$ is weakly sequentially complete) and the Radon--Nikod\'ym property. Such a space~$X$ is:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item not reflexive, and does not have separable dual (in fact, being an infinite-dimensional Schur space, $X$ contains an isomorphic copy of~$\ell^1$);
+\item not isomorphic to any subspace of a separable dual space~\cite{BD1980} (resolving Uhl's conjecture; see also McCartney and O'Brien~\cite{MO1980} for a distinct $\ell^1$-sum construction of a separable weakly sequentially complete Radon--Nikod\'ym space that embeds in no separable dual), and therefore---because $X$ is separable---not isomorphic to \emph{any} dual Banach space; and
+\item not isomorphic to any Banach lattice, because by a theorem of Talagrand \cite[Theorem~1]{Talagrand1981} every separable Banach lattice with the Radon--Nikod\'ym property is lattice-isomorphic to a dual Banach lattice, which would contradict~\textup{(2)}.
+\end{enumerate}
+By Theorem~\ref{thm:suff}, every such Bourgain--Delbaen Schur--Radon--Nikod\'ym space (as well as every separable Schur--Radon--Nikod\'ym space of McCartney--O'Brien type) enjoys the full unbounded graphon representation property.
+\end{remark}
+
+\subsection{Overview of the sufficiency proof}
+To explain the main idea behind Theorem~\ref{thm:suff}, first pass to the closed separable subspace $E \subseteq X$ generated by all edge values of $(G_n)_{n \ge 0}$, which inherits both weak sequential completeness and the Radon--Nikod\'ym property (Lemma~\ref{lem:heredity}), and fix a countable $1$-norming sequence $(y_r)_{r \ge 0}$ in the closed unit ball~$B_{E^*}$. Using a simultaneous Frieze--Kannan cut-norm refinement together with nested step-martingale extraction and truncated counting (Section~\ref{sec:fk}), we construct measurable symmetric scalar kernels $K_r : I^2 \to \R$ ($r \ge 0$) along a single diagonal subsequence of $(G_n)$, together with their pointwise norm envelope
+\[
+  u(z) = \sup_{r \ge 0} |K_r(z)|,
+\]
+such that $\int_{I^2} u(z)^p \, d\lambda^{\otimes 2}(z) \le C_p$ for every $p \in [1, \infty)$ and such that $t(F, G_n)$ converges to $\int_{I^k} \prod_{e \in E(F)} K_{\rho(e)}(x_{e_1}, x_{e_2}) \, dx$ for every simple test graph~$F$ whose edge labels $\ell(e) = y_{\rho(e)}$ belong to $\{y_r : r \ge 0\}$.
+
+Without a predual, a separable dual, or a lattice structure on~$E$, one cannot directly interpret the pointwise functional $y_r \mapsto K_r(z)$ as an element of~$E$ (it a priori defines only a weak-$^*$ measurable map into~$E^{**}$), and the absence of a uniform $L^\infty$ bound prevents one from producing a bounded operator $L^1(I^2) \to E$ globally. Moreover, in a \emph{simple} test graph one cannot place two parallel edges---one labelled $y_r$ and one labelled $\varphi \in E^*$---between the same pair of vertices $(0, 1)$, because $\int_{I^2} K_r(z) \langle \varphi, W(z) \rangle \, dz$ corresponds to a $2$-cycle multigraph, which is excluded by Definition~\ref{def:graphs}(2).
+
+We overcome both obstructions simultaneously by replacing the forbidden parallel edge with \emph{odd paths of length $2k + 1 \ge 3$}:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item \textbf{Odd-path Hilbert--Schmidt approximation (Section~\ref{sec:hs}).} Every symmetric $K \in L^2(I^2)$ defines a compact self-adjoint Hilbert--Schmidt operator $T_K : L^2(I) \to L^2(I)$, and for $d \ge 1$ the $d$-fold convolution kernel $K^{\circ d}$ satisfies $T_{[K^{\circ d}]} = T_{[K]}^d$. In Theorem~\ref{thm:odd-hs} we prove that \emph{every} symmetric $K \in L^2(I^2)$ belongs to the $L^2(I^2)$-closed linear span of its strictly higher odd convolution powers $\{[K^{\circ(2k+1)}] : k \ge 1\}$. Explicitly, for $R > \|K\|_{L^2(I^2)}$, the odd polynomials
+\begin{equation}\label{eq:odd-poly}
+  q_M(t) = t \left(1 - \left(1 - \frac{t^2}{R^2}\right)^M\right) = \sum_{k=1}^M (-1)^{k+1} \binom{M}{k} R^{-2k} t^{2k+1} \qquad (M \ge 1)
+\end{equation}
+contain only powers $t^{2k+1}$ with $k \ge 1$, vanish at $t = 0$, and satisfy $|q_M(t) - t| = |t|(1 - t^2/R^2)^M \to 0$ as $M \to \infty$ on each nonzero spectral mode $|t| \in (0, R)$ while remaining dominated by~$|t|$. Because the $k = 0$ term is absent and null modes automatically vanish, $\sum_j (q_M(\lambda_j) - \lambda_j)^2 \to 0$ in Hilbert--Schmidt norm.
+
+\item \textbf{Odd cycles, two-path theta graphs, and orthogonal projection (Section~\ref{sec:suff}).} For each $r \ge 0$ and $k \ge 1$, the simple $(2k + 2)$-cycle $C_{2k+2}(y_r, \varphi)$ with base edge $(0, 1)$ labelled $\varphi \in E^*$ and an internal path of length $2k + 1$ from~$0$ to~$1$ with all edges labelled~$y_r$ has convergent densities in $(G_n)$. By weak sequential completeness of~$E$, there exists $v_{r, k} \in E$ satisfying
+\[
+  \langle \varphi, v_{r, k} \rangle = \lim_{n \to \infty} t\bigl(C_{2k+2}(y_r, \varphi), G_n\bigr) \qquad (\varphi \in E^*),
+\]
+and in particular $\langle y_s, v_{r, k} \rangle = \langle [K_r^{\circ(2k+1)}], [K_s] \rangle_{L^2(I^2)}$ for every $s \ge 0$. To bound finite linear combinations $\sum_i c_i v_{r_i, k_i}$ in norm, we apply Cauchy--Schwarz over $(a, b) \in [N_n]^2$ against $M_2(G_n) \le C_2$: the resulting cross terms are the homomorphism densities of the \emph{simple two-path theta graphs} $\Theta_{k_i, k_j}(y_{r_i}, y_{r_j})$ formed by gluing interior-disjoint paths of lengths $2k_i + 1$ (labelled~$y_{r_i}$) and $2k_j + 1$ (labelled~$y_{r_j}$) at their common endpoints~$0, 1$ without an edge between~$0$ and~$1$. Since $2k + 1 \ge 3$, every such theta graph is simple and uses only labels in $\{y_r\}$, so its density converges to $\langle [K_{r_i}^{\circ(2k_i+1)}], [K_{r_j}^{\circ(2k_j+1)}] \rangle_{L^2(I^2)}$, yielding the Hilbert-space estimate
+\begin{equation}\label{eq:theta-bound}
+  \left\| \sum_i c_i v_{r_i, k_i} \right\|_E \le C_2^{1/2} \left\| \sum_i c_i [K_{r_i}^{\circ(2k_i+1)}] \right\|_{L^2(I^2)}.
+\end{equation}
+Thus $[K_r^{\circ(2k+1)}] \mapsto v_{r, k}$ extends uniquely to a bounded linear operator $\overline{S} : H_{\cU} \to E$ on $H_{\cU} = \overline{\spn}_{\R}\{[K_r^{\circ(2k+1)}] : r \ge 0, \, k \ge 1\} \subseteq L^2(I^2)$. Composing with orthogonal projection $P_{H_{\cU}} : L^2(I^2) \to H_{\cU}$ defines $T_2 = \overline{S} \circ P_{H_{\cU}} : L^2(I^2) \to E$. Theorem~\ref{thm:odd-hs} supplies $[K_r] \in H_{\cU}$ for every $r \ge 0$, so self-adjointness of $P_{H_{\cU}}$ gives
+\[
+  \langle y_r, T_2(g) \rangle = \langle P_{H_{\cU}} g, [K_r] \rangle_{L^2(I^2)} = \langle g, [K_r] \rangle_{L^2(I^2)} = \int_{I^2} g(z) K_r(z) \, d\lambda^{\otimes 2}(z)
+\]
+for every $g \in L^2(I^2)$ and every $r \ge 0$.
+
+\item \textbf{Sublevel-set Radon--Nikod\'ym patching and single-edge upgrade (Section~\ref{sec:suff}).} On each sublevel set $E_R = \{z \in I^2 : u(z) \le R\}$ ($R \in \N$), $|K_r(z)| \le R$ for all $r \ge 0$. Because $(y_r)_{r \ge 0}$ is $1$-norming for~$E$,
+\[
+  \|T_2(g \one_{E_R})\|_E = \sup_{r \ge 0} |\langle y_r, T_2(g \one_{E_R}) \rangle| \le R \int_{I^2} |g(z)| \, d\lambda^{\otimes 2}(z) \qquad (g \in L^2(I^2)).
+\]
+Applying square-domain Radon--Nikod\'ym transfer (Lemma~\ref{lem:rnp-square}) yields Bochner densities $W_R \in L^\infty(I^2; E)$ with $\langle y_r, W_R \rangle = K_r \one_{E_R}$ almost everywhere. Gluing $W_{m+1}$ across the disjoint shells $\{m \le u(z) < m + 1\}$ ($m \ge 0$) and symmetrizing yields a symmetric strongly measurable kernel $W_0 : I^2 \to E$ with $\langle y_r, W_0 \rangle = K_r$ and $\|W_0\|_E = u$ almost everywhere, hence $\int_{I^2} \|W_0\|_E^p \, d\lambda^{\otimes 2} \le C_p$ for all $p \in [1, \infty)$. Finally, inducting on the number of edges of a simple test graph~$F$ labelled outside $\{y_r\}$---applying weak sequential completeness one edge at a time as in \cite[Lemma~4.2]{Otsuka2026}---upgrades density convergence to all $X^*$-decorated simple test graphs.
+\end{enumerate}
+
+For completeness, and so that Theorem~\ref{thm:iff} is formalized from first principles without external assumptions, Section~\ref{sec:nec} gives a self-contained proof of Theorem~\ref{thm:nec} following Otsuka's dyadic half-sum graph construction \cite[Theorem~3.6]{Otsuka2026}, closing the measurability step via an explicit $F_{\sigma\delta}$ norm-ball covering in $[-M, M]^{\N}$ that avoids Lusin--Souslin analytic-set machinery. Section~\ref{sec:lean} summarizes the Lean~4 formalization.
+
+\section{Separable Reduction and Domain Transfer}\label{sec:sep}
+
+We begin with elementary hereditary properties of weak sequential completeness and the Radon--Nikod\'ym property, together with existence of a countable $1$-norming sequence in the dual of a separable Banach space.
+
+\begin{lemma}[Separable-subspace heredity and countable norming; \leandecl{wsc\_cl}{1255}, \leandecl{rnp\_cl}{1374}, and \leandecl{ex\_norming}{1278}]\label{lem:heredity}
+Let $X$ be a real Banach space and let $E \subseteq X$ be a closed linear subspace.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item If $X$ is weakly sequentially complete, then $E$ is weakly sequentially complete.
+\item If $X$ has the Radon--Nikod\'ym property, then $E$ has the Radon--Nikod\'ym property.
+\item If $E$ is separable, there exists a sequence $(y_r)_{r \ge 0}$ in~$E^*$ with $\|y_r\|_{E^*} \le 1$ for all $r \ge 0$ such that
+\[
+  \|v\|_E = \sup_{r \ge 0} |\langle y_r, v \rangle| \qquad \text{for all } v \in E.
+\]
+\item The closed linear span in~$X$ of any countable subset $A \subseteq X$ is separable.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Let $(v_n)_{n \ge 0}$ be weakly Cauchy in~$E$. For every $\varphi \in X^*$, the restriction $\varphi|_E$ belongs to~$E^*$, so $(\langle \varphi, v_n \rangle)$ is Cauchy; by weak sequential completeness of~$X$, there exists $x_0 \in X$ with $\langle \varphi, v_n \rangle \to \langle \varphi, x_0 \rangle$ for all $\varphi \in X^*$. If $x_0 \notin E$, the coset $q = x_0 + E$ in the quotient Banach space $X/E$ satisfies $\|q\|_{X/E} > 0$, so Hahn--Banach supplies $\psi \in (X/E)^*$ with $\langle \psi, q \rangle = \|q\|_{X/E}$. Putting $\varphi = \psi \circ \pi_E \in X^*$ gives $\langle \varphi, v_n \rangle = 0$ for all~$n$ and hence $\langle \varphi, x_0 \rangle = 0$, contradicting $\langle \varphi, x_0 \rangle = \|q\|_{X/E} > 0$. Thus $x_0 \in E$. Every $\eta \in E^*$ extends by Hahn--Banach to some $\widetilde{\eta} \in X^*$, so $\langle \eta, v_n \rangle = \langle \widetilde{\eta}, v_n \rangle \to \langle \widetilde{\eta}, x_0 \rangle = \langle \eta, x_0 \rangle$.
+
+(2) Let $T : L^1(I) \to E$ be a bounded linear operator and let $\iota : E \hookrightarrow X$ be the isometric inclusion. Applying the Radon--Nikod\'ym property of~$X$ to $\iota \circ T : L^1(I) \to X$ yields $g \in L^\infty(I; X)$ with $\iota(T f) = \int_I f(x) g(x) \, d\lambda(x)$ for all $f \in L^1(I)$. Since $g$ is $\lambda$-strongly measurable, there is a $\lambda$-null set $N_0 \subseteq I$ such that $g(I \setminus N_0)$ is separable in~$X$, whence $\pi_E(g(I \setminus N_0))$ is separable in $X/E$. If $\pi_E(g(I \setminus N_0)) \subseteq \{0\}$, then $g(x) \in E$ for all $x \in I \setminus N_0$. Otherwise choose a countable dense subset $\{q_m\}_{m \ge 0}$ of $\pi_E(g(I \setminus N_0)) \setminus \{0\}$, and for each $m \ge 0$ pick $\psi_m \in (X/E)^*$ by Hahn--Banach with $\|\psi_m\| = 1$ and $\langle \psi_m, q_m \rangle = \|q_m\|_{X/E}$. Set $\varphi_m = \psi_m \circ \pi_E \in X^*$. For every measurable set $A \subseteq I$, since $T(\one_A) \in E$,
+\[
+  \int_A \langle \varphi_m, g(x) \rangle \, d\lambda(x) = \langle \varphi_m, \iota(T \one_A) \rangle = 0.
+\]
+Testing $A = \{\langle \varphi_m, g \rangle > 0\}$ and $A = \{\langle \varphi_m, g \rangle < 0\}$ shows $\langle \varphi_m, g(x) \rangle = 0$ for $\lambda$-almost every $x \in I$. Intersecting over all $m \ge 0$, for almost every $x \in I \setminus N_0$ we have $\langle \psi_m, \pi_E(g(x)) \rangle = 0$ for every~$m$; if $\pi_E(g(x)) \ne 0$, choosing $q_m$ with $\|q_m - \pi_E(g(x))\|_{X/E} < \frac{1}{2}\|\pi_E(g(x))\|_{X/E}$ gives $\|q_m\|_{X/E} = \langle \psi_m, q_m - \pi_E(g(x)) \rangle \le \|q_m - \pi_E(g(x))\|_{X/E}$, a contradiction. Thus $g(x) \in E$ for $\lambda$-almost every $x \in I$. Defining $g_0 : I \to E$ by $g_0(x) = g(x)$ when $g(x) \in E$ and $g_0(x) = 0$ otherwise produces $g_0 \in L^\infty(I; E)$ with $\iota \circ g_0 = g$ almost everywhere, so $\iota(T f) = \int_I f \cdot (\iota \circ g_0) \, d\lambda = \iota\bigl(\int_I f g_0 \, d\lambda\bigr)$ and hence $T f = \int_I f g_0 \, d\lambda$ for all $f \in L^1(I)$.
+
+(3) Choose a dense sequence $(d_r)_{r \ge 0}$ in~$E$ (taking $d_r = 0$ if $E = \{0\}$). For each~$r$, set $y_r = 0$ if $d_r = 0$, and otherwise choose $y_r \in E^*$ by Hahn--Banach with $\|y_r\|_{E^*} = 1$ and $\langle y_r, d_r \rangle = \|d_r\|_E$. For every $v \in E$, $|\langle y_r, v \rangle| \le \|v\|_E$ for all~$r$, while for any $\varepsilon > 0$ choosing $d_r$ with $\|v - d_r\|_E < \varepsilon / 2$ yields $|\langle y_r, v \rangle| \ge \|d_r\|_E - \|v - d_r\|_E > \|v\|_E - \varepsilon$ when $d_r \ne 0$ (and $\|v\|_E < \varepsilon / 2 < \varepsilon$ when $d_r = 0$). Hence $\|v\|_E = \sup_{r \ge 0} |\langle y_r, v \rangle|$.
+
+(4) Finite $\Q$-linear combinations of elements of~$A$ form a countable subset whose closure contains all finite $\R$-linear combinations (by density of~$\Q$ in~$\R$) and therefore coincides with $\overline{\spn}_{\R}(A)$.
+\end{proof}
+
+Next we transfer the Radon--Nikod\'ym property from $(I, \lambda)$ to $(I^2, \lambda^{\otimes 2})$ for bounded linear operators on $L^2(I^2)$ satisfying an $L^1(I^2)$ norm estimate.
+
+\begin{lemma}[Square-domain $L^2$-to-$L^1$ Radon--Nikod\'ym transfer; \leandecl{rnp\_UI2}{1127}]\label{lem:rnp-square}
+Let $X$ be a real Banach space with the Radon--Nikod\'ym property, let $R \ge 0$, and let $S : L^2(I^2) \to X$ be a bounded linear operator satisfying
+\[
+  \|S(g)\|_X \le R \int_{I^2} |g(z)| \, d\lambda^{\otimes 2}(z) \qquad \text{for all } g \in L^2(I^2).
+\]
+Then there exists $W \in L^\infty(I^2; X)$ such that
+\[
+  S(g) = \int_{I^2} g(z) W(z) \, d\lambda^{\otimes 2}(z) \qquad \text{for all } g \in L^2(I^2).
+\]
+\end{lemma}
+
+\begin{proof}
+We first construct an explicit almost-everywhere invertible measure-preserving pair between $(I, \lambda)$ and $(I^2, \lambda^{\otimes 2})$ by binary digit interleaving (\leandecl{bSpl}{509} and \leandecl{bMrg}{513}). For $k \in \N$ and $x \in I$, set $b_k(x) = \lfloor 2^{k+1} x \rfloor \bmod 2 \in \{0, 1\}$; each $b_k$ is Borel measurable, and every $x \in [0, 1)$ satisfies $x = \sum_{k=0}^\infty b_k(x) 2^{-(k+1)}$ with $b_k(x) = 0$ for infinitely many~$k$. Conversely, for $d : \N \to \{0, 1\}$ define $\dec(d) = \sum_{k=0}^\infty d_k 2^{-(k+1)} \in I$; whenever $d_k = 0$ for infinitely many~$k$, we have $\dec(d) < 1$ and $b_k(\dec(d)) = d_k$ for all~$k$. Define Borel maps $\sigma : I \to I^2$ and $\mu_{\mrg} : I^2 \to I$ by
+\[
+  \sigma(x) = \bigl(\dec(k \mapsto b_{2k}(x)), \, \dec(k \mapsto b_{2k+1}(x))\bigr),
+  \qquad
+  \mu_{\mrg}(x_1, x_2) = \dec\bigl(j \mapsto b_{\lfloor j/2 \rfloor}(x_{(j \bmod 2)+1})\bigr).
+\]
+For $N \in \N$ and $0 \le m < 2^N$, let $D_{N, m} = [m 2^{-N}, (m + 1) 2^{-N}) \subseteq I$, which consists of all $x \in [0, 1)$ whose first $N$ binary digits form~$m$ and has $\lambda(D_{N, m}) = 2^{-N}$. For each $r \in \{0, 1\}$ and $K \ge 0$, the set of $x \in [0, 1)$ with $b_{2k+r}(x) = 1$ for all $k \ge K$ has measure $\lim_{M \to \infty} 2^{-(M - K)} = 0$, so for $\lambda$-almost every $x \in I$ both $(b_{2k}(x))_k$ and $(b_{2k+1}(x))_k$ contain infinitely many zeros. Consequently:
+\begin{itemize}[leftmargin=1.8em]
+\item $\mu_{\mrg}(\sigma(x)) = x$ for $\lambda$-almost every $x \in I$ (\leandecl{bitMS\_ae}{865}), and $\sigma(\mu_{\mrg}(z)) = z$ for $\lambda^{\otimes 2}$-almost every $z \in I^2$ (\leandecl{bitSM\_ae}{870}), since $[0, 1)^2$ has full $\lambda^{\otimes 2}$-measure;
+\item for every $N \ge 0$ and $0 \le m_1, m_2 < 2^N$, $\sigma^{-1}(D_{N, m_1} \times D_{N, m_2})$ agrees up to a $\lambda$-null set with a single dyadic interval $D_{2N, m}$ of measure $2^{-2N} = \lambda(D_{N, m_1}) \lambda(D_{N, m_2})$.
+\end{itemize}
+By finite additivity over dyadic refinements, the rectangle identity extends to $D_{N_1, m_1} \times D_{N_2, m_2}$ of unequal depths. Any two Borel probability measures on~$I$ assigning measure $2^{-N}$ to every $D_{N, m}$ ($0 \le m < 2^N$) agree on all $[0, k 2^{-N})$ ($0 \le k \le 2^N$), hence by monotone intersection on all closed intervals $[0, a]$ ($a \in I$), and therefore on all Borel sets of~$I$. Together with $\lambda(\sigma^{-1}(\{1\} \times I)) = \lambda(\sigma^{-1}(I \times \{1\})) = 0$, this yields $\sigma_* \lambda = \lambda^{\otimes 2}$ (\leandecl{mp\_bitS}{932}). Hence for every Borel set $A \subseteq I$, $\lambda^{\otimes 2}(\mu_{\mrg}^{-1}(A)) = \lambda(\sigma^{-1}(\mu_{\mrg}^{-1}(A))) = \lambda(A)$ because $\mu_{\mrg} \circ \sigma = \id_I$ $\lambda$-almost everywhere, so $\mu_{\mrg}$ is also measure-preserving (\leandecl{mp\_bitM}{1071}).
+
+Let $C_{\mu_{\mrg}} : L^2(I) \to L^2(I^2)$ and $C_\sigma : L^2(I^2) \to L^2(I)$ be the linear isometric composition operators $v \mapsto v \circ \mu_{\mrg}$ and $g \mapsto g \circ \sigma$; then $C_{\mu_{\mrg}}(C_\sigma g) = g$ for all $g \in L^2(I^2)$ because $\sigma \circ \mu_{\mrg} = \id_{I^2}$ $\lambda^{\otimes 2}$-almost everywhere. For $p \in \{1, 2\}$, let $e_p : C(I) \to L^p(I)$ be the canonical inclusion, which has dense range in $L^p(I)$. Define a linear map $s_0 : C(I) \to X$ by $s_0(c) = S(C_{\mu_{\mrg}}(e_2(c)))$. By hypothesis and measure preservation of~$\mu_{\mrg}$,
+\[
+  \|s_0(c)\|_X \le R \int_{I^2} |c(\mu_{\mrg}(z))| \, d\lambda^{\otimes 2}(z) = R \int_I |c(x)| \, d\lambda(x) = R \|e_1(c)\|_{L^1(I)}
+\]
+for all $c \in C(I)$. Since $e_1(C(I))$ is dense in $L^1(I)$ and $X$ is complete, $s_0$ extends uniquely by continuity to a bounded linear operator $T_1 : L^1(I) \to X$ with $\|T_1\| \le R$ and $T_1(e_1(c)) = s_0(c)$ for all $c \in C(I)$.
+
+By the Radon--Nikod\'ym property of~$X$, there exists $h \in L^\infty(I; X)$ such that $T_1(f) = \int_I f(x) h(x) \, d\lambda(x)$ for every $f \in L^1(I)$. Set $W = h \circ \mu_{\mrg} : I^2 \to X$. Since $\mu_{\mrg} : I^2 \to I$ is measure-preserving, $W \in L^\infty(I^2; X)$. Both $v \mapsto S(C_{\mu_{\mrg}} v)$ and $v \mapsto \int_{I^2} (C_{\mu_{\mrg}} v)(z) W(z) \, d\lambda^{\otimes 2}(z)$ define continuous linear operators $L^2(I) \to X$ (using $\int_{I^2} |f| \, d\lambda^{\otimes 2} \le \|f\|_{L^2(I^2)}$), and for every $c \in C(I)$,
+\begin{align*}
+  S\bigl(C_{\mu_{\mrg}}(e_2 c)\bigr)
+  &= T_1(e_1 c) = \int_I c(x) h(x) \, d\lambda(x) \\
+  &= \int_{I^2} c(\mu_{\mrg}(z)) h(\mu_{\mrg}(z)) \, d\lambda^{\otimes 2}(z)
+   = \int_{I^2} \bigl(C_{\mu_{\mrg}}(e_2 c)\bigr)(z) W(z) \, d\lambda^{\otimes 2}(z).
+\end{align*}
+By density of $e_2(C(I))$ in $L^2(I)$, these two operators agree on all of $L^2(I)$. Evaluating at $v = C_\sigma(g)$ for any $g \in L^2(I^2)$ and applying $C_{\mu_{\mrg}}(C_\sigma g) = g$ gives $S(g) = \int_{I^2} g(z) W(z) \, d\lambda^{\otimes 2}(z)$.
+\end{proof}
+
+\begin{remark}\label{rem:rnp-norm}
+Because $\|T_1\| \le R$, one also has $\|W\|_{L^\infty(I^2; X)} \le R$; in Section~\ref{sec:suff} we deduce the sharper pointwise identity $\|W_0(z)\|_E = u(z)$ almost everywhere directly from the scalar pairing relations $\langle y_s, W_R \rangle = K_s \one_{E_R}$.
+\end{remark}
+
+\section{Simultaneous Frieze--Kannan Regularity and Dominated Scalar Limit Kernels}\label{sec:fk}
+
+In this section we extract a simultaneous family of symmetric scalar limit kernels $(K_r)_{r \ge 0}$ dominated by a single measurable norm envelope $u \in \bigcap_{1 \le p < \infty} L^p(I^2)$ that represents all limiting homomorphism densities of simple test graphs labelled by a fixed sequence $(y_r)_{r \ge 0}$ in~$B_{E^*}$. The argument adapts the Frieze--Kannan weak regularity lemma~\cite{FK1999} and the martingale step-graphon compactness scheme~\cite{LS2006,BCLSV2008,BCCZ2019,KKLS2022} simultaneously to countably many truncated scalar projections together with the pointwise norm matrix.
+
+For a finite partition $\pi : [N] \to [Q]$ ($N \ge 1$) and a matrix $w : [N] \times [N] \to \R$, write $P_a = \pi^{-1}(\{a\})$ ($a \in [Q]$) and define the block-average matrix $w_\pi : [N] \times [N] \to \R$ (\leandecl{blkAvg}{1462}) and its mean-square energy $\cE_\pi(w)$ (\leandecl{blkEng}{1469}) by
+\[
+  w_\pi(i, j) = \frac{1}{|P_{\pi(i)}| \, |P_{\pi(j)}|} \sum_{i' \in P_{\pi(i)}} \sum_{j' \in P_{\pi(j)}} w(i', j'),
+  \qquad
+  \cE_\pi(w) = \frac{1}{N^2} \sum_{i, j \in [N]} w_\pi(i, j)^2.
+\]
+If $w$ is symmetric, then $w_\pi$ is symmetric. By orthogonality of conditional expectations, $0 \le \cE_\pi(w) \le \frac{1}{N^2} \sum_{i, j} w(i, j)^2$, and whenever $\pi' : [N] \to [Q']$ refines~$\pi$ (that is, $\pi'(i) = \pi'(j)$ implies $\pi(i) = \pi(j)$),
+\[
+  \cE_{\pi'}(w) - \cE_\pi(w) = \frac{1}{N^2} \sum_{i, j \in [N]} \bigl(w_{\pi'}(i, j) - w_\pi(i, j)\bigr)^2 \ge 0.
+\]
+
+\begin{lemma}[Simultaneous Frieze--Kannan partition refinement; cf.~{\cite{FK1999}}, {\cite[Chapter~9]{Lovasz2012}}; \leandecl{fk\_refine}{1575}]\label{lem:fk}
+Let $N \ge 1$, let $\pi : [N] \to [Q]$ be a map, let $w^{(1)}, \dots, w^{(k)} : [N] \times [N] \to \R$ be $k$ matrices satisfying $\frac{1}{N^2} \sum_{i, j} w^{(r)}(i, j)^2 \le M$ for each $1 \le r \le k$ (with $M \ge 0$), let $\varepsilon > 0$, and let $t \in \N$ satisfy $k M < (t + 1) \varepsilon^2$. Then there exists a map $\sigma : [N] \to [4^t]$ such that, writing $\widetilde{\pi} : [N] \to [Q \cdot 4^t]$ for the joint partition $\widetilde{\pi}(i) = (\pi(i), \sigma(i))$ under a fixed bijection $[Q] \times [4^t] \cong [Q \cdot 4^t]$, we have
+\[
+  \left| \frac{1}{N^2} \sum_{i \in S} \sum_{j \in T} \bigl(w^{(r)}(i, j) - w^{(r)}_{\widetilde{\pi}}(i, j)\bigr) \right| \le \varepsilon
+\]
+for all $1 \le r \le k$ and all subsets $S, T \subseteq [N]$.
+\end{lemma}
+
+\begin{proof}
+We prove more generally by induction on $t \ge 0$ that the conclusion holds whenever
+\[
+  \sum_{r=1}^k \left( \frac{1}{N^2} \sum_{i, j \in [N]} w^{(r)}(i, j)^2 - \cE_\pi(w^{(r)}) \right) < (t + 1) \varepsilon^2.
+\]
+If $\pi$ itself already satisfies the desired cut-norm estimate, take $\sigma$ constant, which preserves $w^{(r)}_\pi$. Otherwise there exist $r_0 \in \{1, \dots, k\}$ and $S, T \subseteq [N]$ such that $\Delta = \frac{1}{N^2} \sum_{i \in S, j \in T} (w^{(r_0)}(i, j) - w^{(r_0)}_\pi(i, j))$ satisfies $|\Delta| > \varepsilon$. Let $\gamma : [N] \to [4]$ encode membership in~$S$ and~$T$ (partitioning $[N]$ into $S \cap T$, $S \setminus T$, $T \setminus S$, and $[N] \setminus (S \cup T)$), and set $\pi_1(i) = (\pi(i), \gamma(i)) : [N] \to [4Q]$. Then $\pi_1$ refines~$\pi$ and both $S$ and $T$ are unions of $\pi_1$-fibers, so $\sum_{i \in S, j \in T} w^{(r_0)}(i, j) = \sum_{i \in S, j \in T} w^{(r_0)}_{\pi_1}(i, j)$. By Cauchy--Schwarz and $|S| \, |T| \le N^2$,
+\begin{align*}
+  \varepsilon^2 < \Delta^2
+  &= \left( \frac{1}{N^2} \sum_{i \in S, j \in T} \bigl(w^{(r_0)}_{\pi_1}(i, j) - w^{(r_0)}_\pi(i, j)\bigr) \right)^2 \\
+  &\le \frac{1}{N^2} \sum_{i, j \in [N]} \bigl(w^{(r_0)}_{\pi_1}(i, j) - w^{(r_0)}_\pi(i, j)\bigr)^2
+   = \cE_{\pi_1}(w^{(r_0)}) - \cE_\pi(w^{(r_0)}).
+\end{align*}
+Since $\cE_{\pi_1}(w^{(r)}) \ge \cE_\pi(w^{(r)})$ for every $r \ne r_0$, we obtain $\sum_{r=1}^k \cE_{\pi_1}(w^{(r)}) > \sum_{r=1}^k \cE_\pi(w^{(r)}) + \varepsilon^2$. When $t = 0$, this contradicts $\sum_{r=1}^k \cE_{\pi_1}(w^{(r)}) \le \sum_{r=1}^k \frac{1}{N^2} \sum_{i, j} w^{(r)}(i, j)^2 < \sum_{r=1}^k \cE_\pi(w^{(r)}) + \varepsilon^2$. When $t = t' + 1$, the energy deficit of~$\pi_1$ is strictly less than $(t' + 1) \varepsilon^2$, so the inductive hypothesis applied to~$\pi_1$ supplies $\sigma' : [N] \to [4^{t'}]$, which combines with~$\gamma$ into $\sigma : [N] \to [4^{t'+1}]$. Finally, $k M < (t + 1) \varepsilon^2$ implies the deficit inequality because $\cE_\pi(w^{(r)}) \ge 0$.
+\end{proof}
+
+\begin{lemma}[Finite truncated counting bound; cf.~{\cite{BCLSV2008,Lovasz2012}}; \leandecl{fin\_tcnt}{2046}]\label{lem:counting}
+Let $N \ge 1$, let $V \ge 0$, let $E \subseteq \{(a, b) \in [V]^2 : a < b\}$, and for each $e \in E$ let $w_e, \widetilde{w}_e : [N] \times [N] \to \R$ be matrices bounded in absolute value by $R \ge 1$ and satisfying
+\[
+  \left| \frac{1}{N^2} \sum_{i \in S} \sum_{j \in T} \bigl(w_e(i, j) - \widetilde{w}_e(i, j)\bigr) \right| \le \delta \qquad \text{for all } S, T \subseteq [N],
+\]
+where $\delta \ge 0$. Then
+\[
+  \left| \frac{1}{N^V} \sum_{v : [V] \to [N]} \left( \prod_{e \in E} w_e(v(e_1), v(e_2)) - \prod_{e \in E} \widetilde{w}_e(v(e_1), v(e_2)) \right) \right| \le 4 |E| R^{|E|} \delta.
+\]
+\end{lemma}
+
+\begin{proof}
+First note the bilinear cut bound (\leandecl{bilin\_cut}{1727}): for any $\Delta : [N] \times [N] \to \R$ satisfying $\bigl|\frac{1}{N^2} \sum_{i \in S, j \in T} \Delta(i, j)\bigr| \le \delta$ for all $S, T \subseteq [N]$ and any $\alpha, \beta : [N] \to [-A, A]$ ($A \ge 0$), we have $\bigl|\frac{1}{N^2} \sum_{i, j} \alpha(i) \beta(j) \Delta(i, j)\bigr| \le 4 A^2 \delta$. Indeed, this is immediate when $A = 0$; for $A > 0$, rescale to $\alpha, \beta \in [-1, 1]$, decompose $\alpha = \alpha^+ - \alpha^-$ and $\beta = \beta^+ - \beta^-$ into $[0, 1]$-valued parts, and expand each of the four resulting sums via the layer-cake identity $\alpha^+(i) = \int_0^1 \one_{\{t \le \alpha^+(i)\}} \, dt$, bounding each term by $\int_0^1 \int_0^1 \delta \, dt \, ds = \delta$.
+
+Now enumerate $E = \{e^{(1)}, \dots, e^{(m)}\}$ and telescope. Replacing $w_e$ by $\widetilde{w}_e$ at a single ordered edge $e = (a, b)$ with $a < b$ changes the average by
+\[
+  \frac{1}{N^{V - 2}} \sum_{v' : [V] \setminus \{a, b\} \to [N]} \frac{1}{N^2} \sum_{i, j \in [N]} \alpha_{v'}(i) \beta_{v'}(j) \, \gamma_{v'} \bigl(w_e(i, j) - \widetilde{w}_e(i, j)\bigr),
+\]
+where because every other edge $e' \in E \setminus \{e\}$ satisfies $e'_1 < e'_2$ and $e' \ne (a, b)$, no edge in $E \setminus \{e\}$ joins~$a$ and~$b$: each factor depends only on $i = v(a)$, only on $j = v(b)$, or on neither, giving $|\alpha_{v'}(i)| \le R^{m_1}$, $|\beta_{v'}(j)| \le R^{m_2}$, and $|\gamma_{v'}| \le R^{m_3}$ with $m_1 + m_2 + m_3 = |E| - 1$. Applying the bilinear cut bound after normalizing $\alpha_{v'}$ and $\beta_{v'}$ bounds the inner sum in absolute value by $4 R^{|E| - 1} \delta \le 4 R^{|E|} \delta$ (as $R \ge 1$). Summing over the $|E|$ steps yields $4 |E| R^{|E|} \delta$.
+\end{proof}
+
+\begin{proposition}[Simultaneous dominated scalar limit kernels; \leandecl{ex\_kkls\_lim}{3758}]\label{prop:kkls}
+Let $E$ be a real Banach space, let $(y_r)_{r \ge 0}$ be a sequence in~$E^*$ with $\|y_r\|_{E^*} \le 1$ for all $r \ge 0$, and let $(G_n)_{n \ge 0}$ be a sequence of $E$-decorated target graphs $G_n = (N_n, g_n)$ such that:
+\begin{itemize}[leftmargin=1.8em]
+\item for every $p \in [1, \infty)$ there exists $C_p < \infty$ with $M_p(G_n) \le C_p$ for all $n \ge 0$; and
+\item for every $E^*$-decorated simple test graph~$F$, $(t(F, G_n))_{n \ge 0}$ converges in~$\R$.
+\end{itemize}
+Then there exist measurable maps $K_r : I^2 \to \R$ ($r \ge 0$) and a measurable map $u : I^2 \to [0, \infty)$ such that:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $K_r(x, y) = K_r(y, x)$ and $u(x, y) = u(y, x)$ for all $(x, y) \in I^2$ and $r \ge 0$;
+\item $|K_r(z)| \le u(z)$ for all $z \in I^2$ and $r \ge 0$, and $u(z) = \sup_{r \ge 0} |K_r(z)|$ for all $z \in I^2$;
+\item for every $p \in [1, \infty)$, $\int_{I^2} u(z)^p \, d\lambda^{\otimes 2}(z) \le C_p$;
+\item for every $r \ge 0$ and integer $d \ge 1$, $\int_{I^2} |K_r(z)|^d \, d\lambda^{\otimes 2}(z) < \infty$; and
+\item for every $E^*$-decorated simple test graph $F = (V, E(F), \ell)$ and index map $\rho : E(F) \to \N$ such that $\ell(e) = y_{\rho(e)}$ for all $e \in E(F)$,
+\[
+  \lim_{n \to \infty} t(F, G_n) = \int_{I^V} \prod_{e = (a, b) \in E(F)} K_{\rho(e)}(x_a, x_b) \, d\lambda^{\otimes V}(x).
+\]
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Put $\widetilde{C}_p = \max(C_p, 1)$ for auxiliary parameter choices while retaining $M_p(G_n) \le C_p$ for all $n \ge 0$ and $p \ge 1$ (and set $\widetilde{C}_0 = 1$). Write $\tau_m(t) = \max(-m, \min(m, t))$ for symmetric truncation at height $m \in \N$. For each $n \ge 0$ and level $k \ge 1$, apply Lemma~\ref{lem:fk} iteratively (starting from the trivial partition $\pi_{n, 0} : [N_n] \to [1]$) to the $k^2 + 1$ symmetric matrices
+\[
+  \bigl\{ (i, j) \mapsto \tau_m\bigl(\langle y_r, g_n(i, j) \rangle\bigr) : 0 \le r < k, \, 1 \le m \le k \bigr\}
+  \cup \bigl\{ (i, j) \mapsto \|g_n(i, j)\|_E \bigr\},
+\]
+each of normalized second moment at most $\widetilde{C}_2$ (because $|\tau_m(\langle y_r, g_n(i, j) \rangle)| \le \|y_r\|_{E^*} \|g_n(i, j)\|_E$ and $\|y_r\|_{E^*} \le 1$), with precision $\varepsilon_k = 1/(k + 1)$. Choosing $t_k \in \N$ independent of~$n$ with $(k^2 + 1) \widetilde{C}_2 < (t_k + 1) \varepsilon_k^2$, we obtain nested partitions $\pi_{n, k} : [N_n] \to [Q_k]$ with $Q_0 = 1$ and $Q_k = Q_{k-1} \cdot 4^{t_k}$ independent of~$n$, where $\pi_{n, k}(i) = (\pi_{n, k-1}(i), \sigma_{n, k}(i))$, such that all $k^2 + 1$ matrices lie within cut-norm distance $1/(k + 1)$ of their $\pi_{n, k}$-block averages.
+
+\smallskip
+\noindent\textbf{Step~1 (Diagonal compactness of block weights and averages).}
+For each $n$ and~$k$, record the fiber weights $p_{n, k}(a) = |\pi_{n, k}^{-1}(a)| / N_n \in [0, 1]$ ($a \in [Q_k]$), satisfying $\sum_{a \in [Q_k]} p_{n, k}(a) = 1$ and $p_{n, k-1}(a_0) = \sum_{s \in [4^{t_k}]} p_{n, k}(a_0, s)$, together with the symmetric block averages $\alpha_{n, k, r}(a, b)$ of $\langle y_r, g_n \rangle$, $\alpha^{(m)}_{n, k, r}(a, b)$ of $\tau_m(\langle y_r, g_n \rangle)$ ($m \ge 1$), and $\beta_{n, k}(a, b) \ge 0$ of $\|g_n\|_E$ on $\pi_{n, k}^{-1}(a) \times \pi_{n, k}^{-1}(b)$ (set to~$0$ when either fiber is empty). By Jensen's inequality on each block, for every $p \in [1, \infty)$,
+\[
+  \sum_{a, b \in [Q_k]} p_{n, k}(a) p_{n, k}(b) \, \beta_{n, k}(a, b)^p
+  \le \frac{1}{N_n^2} \sum_{i, j \in [N_n]} \|g_n(i, j)\|_E^p = M_p(G_n) \le C_p,
+\]
+with $|\alpha_{n, k, r}(a, b)| \le \beta_{n, k}(a, b)$, $|\alpha^{(m)}_{n, k, r}(a, b)| \le m$, and
+\[
+  \sum_{a, b \in [Q_k]} p_{n, k}(a) p_{n, k}(b) \, \bigl|\alpha_{n, k, r}(a, b) - \alpha^{(m)}_{n, k, r}(a, b)\bigr|
+  \le \frac{1}{N_n^2} \sum_{\|g_n(i, j)\|_E > m} \|g_n(i, j)\|_E \le \frac{C_2}{m}.
+\]
+Whenever $p_{n, k}(a), p_{n, k}(b) > 0$ we have $\beta_{n, k}(a, b) \le C_1 / (p_{n, k}(a) p_{n, k}(b))$, and if a limiting fiber weight vanishes we reset the corresponding block value to~$0$ without affecting any weighted sum or consistency relation. Passing to a single diagonal subsequence $(G_{\eta(n)})_{n \ge 0}$ (\leandecl{exists\_diag\_subseq}{2338}), all fiber weights $p_{\eta(n), k}(a) \to p_k(a) \in [0, 1]$ and (on pairs with $p_k(a) p_k(b) > 0$, and set to~$0$ elsewhere) all block averages $\alpha_{\eta(n), k, r}(a, b) \to \alpha_{k, r}(a, b)$, $\alpha^{(m)}_{\eta(n), k, r}(a, b) \to \alpha^{(m)}_{k, r}(a, b)$, and $\beta_{\eta(n), k}(a, b) \to \beta_k(a, b)$ converge as $n \to \infty$ (\leandecl{ex\_kkls\_tree}{3335}), preserving symmetry, the martingale refinement identities
+\[
+  p_k(a_0) p_k(b_0) \, \alpha_{k, r}(a_0, b_0)
+  = \sum_{s, s' \in [4^{t_{k+1}}]} p_{k+1}(a_0, s) p_{k+1}(b_0, s') \, \alpha_{k+1, r}\bigl((a_0, s), (b_0, s')\bigr)
+\]
+(and analogously for $\alpha^{(m)}_{k, r}$ and $\beta_k$), the domination $|\alpha_{k, r}(a, b)| \le \beta_k(a, b)$, and the moment bounds $\sum_{a, b \in [Q_k]} p_k(a) p_k(b) \beta_k(a, b)^p \le C_p$ for every $p \in [1, \infty)$. Since $\lim_{n \to \infty} t(F, G_n)$ already exists for each~$F$, it equals $\lim_{n \to \infty} t(F, G_{\eta(n)})$.
+
+\smallskip
+\noindent\textbf{Step~2 (Nested interval partitions and martingale convergence).}
+Partition $[0, 1)$ inductively into nested half-open intervals $\{I_{k, a} : a \in [Q_k]\}$ with $\lambda(I_{k, a}) = p_k(a)$ and $I_{k, a_0} = \bigsqcup_{s \in [4^{t_{k+1}}]} I_{k+1, (a_0, s)}$. Define symmetric step functions on~$I^2$ by
+\[
+  K_{k, r}(x, y) = \sum_{a, b \in [Q_k]} \alpha_{k, r}(a, b) \one_{I_{k, a}}(x) \one_{I_{k, b}}(y),
+  \qquad
+  u_k(x, y) = \sum_{a, b \in [Q_k]} \beta_k(a, b) \one_{I_{k, a}}(x) \one_{I_{k, b}}(y),
+\]
+and likewise $K^{(m)}_{k, r}$ from $\alpha^{(m)}_{k, r}$ (\leandecl{ex\_kkls\_step}{2485}). For each $r \ge 0$ and all $l \ge k$, the martingale identity gives $\|K_{l, r} - K_{k, r}\|_{L^2(I^2)}^2 = \|K_{l, r}\|_{L^2(I^2)}^2 - \|K_{k, r}\|_{L^2(I^2)}^2$. Since $\|K_{k, r}\|_{L^2(I^2)}^2 \le \|u_k\|_{L^2(I^2)}^2 \le C_2$ is nondecreasing and bounded, $(K_{k, r})_{k \ge 0}$ converges in $L^2(I^2)$ to a limit $K^{\raw}_r \in L^2(I^2)$; similarly $(K^{(m)}_{k, r})_{k \ge 0}$ converges in $L^2(I^2)$ to $K^{(m)}_r$ with $|K^{(m)}_r| \le m$ almost everywhere and $\|K^{\raw}_r - K^{(m)}_r\|_{L^1(I^2)} \le C_2 / m$, while $(u_k)_{k \ge 0}$ converges in $L^2(I^2)$ to a nonnegative limit $u_{\lim}$ with $|K^{\raw}_r| \le u_{\lim}$ and $|K^{(m)}_r| \le u_{\lim}$ almost everywhere.
+
+Choose everywhere symmetric measurable representatives $\widetilde{K}_r$ of $K^{\raw}_r$ (via $\frac{1}{2}(\widetilde{K}_r(x, y) + \widetilde{K}_r(y, x))$) and form the extended-real envelope $u_E(z) = \sup_{r \ge 0} |\widetilde{K}_r(z)| \in [0, \infty]$ (\leandecl{ex\_kkls\_env}{2926}). For every integer $M \ge 1$ and every $p \in [1, \infty)$, let $f_M(z) = \max_{0 \le r < M} |\widetilde{K}_r(z)|^p$. Then $f_M(z) \le u_{\lim}(z)^p$ almost everywhere, and passing to an almost-everywhere convergent subsequence $u_{k_j}(z) \to u_{\lim}(z)$ yields by Fatou's lemma
+\[
+  \int_{I^2} f_M(z) \, d\lambda^{\otimes 2}(z)
+  \le \int_{I^2} u_{\lim}(z)^p \, d\lambda^{\otimes 2}(z)
+  \le \liminf_{j \to \infty} \int_{I^2} u_{k_j}(z)^p \, d\lambda^{\otimes 2}(z) \le C_p.
+\]
+Since $f_M(z) \uparrow u_E(z)^p$ pointwise, the monotone convergence theorem implies $\int_{I^2} u_E(z)^p \, d\lambda^{\otimes 2}(z) \le C_p < \infty$ for every $p \in [1, \infty)$. At $p = 1$ this gives $u_E(z) < \infty$ for $\lambda^{\otimes 2}$-almost every $z \in I^2$. Setting $K_r(z) = \widetilde{K}_r(z)$ and $u(z) = u_E(z)$ when $u_E(z) < \infty$, and setting $K_r(z) = 0$ and $u(z) = 0$ when $u_E(z) = \infty$, yields everywhere symmetric measurable maps $K_r : I^2 \to \R$ and $u : I^2 \to [0, \infty)$ satisfying $u(z) = \sup_{r \ge 0} |K_r(z)|$ everywhere, $\int_{I^2} u(z)^p \, d\lambda^{\otimes 2}(z) \le C_p$ for all $p \in [1, \infty)$, and $\int_{I^2} |K_r(z)|^d \, d\lambda^{\otimes 2}(z) \le C_d < \infty$ for all $r \ge 0$ and integers $d \ge 1$. This proves (1)--(4).
+
+\smallskip
+\noindent\textbf{Step~3 (Homomorphism density convergence via truncated counting).}
+Let $F = (V, E(F), \ell)$ be a simple test graph with $\ell(e) = y_{\rho(e)}$ for all $e \in E(F)$. If $E(F) = \varnothing$, both sides of~(5) equal~$1$. Assume $d = |E(F)| \ge 1$ and fix $\varepsilon > 0$.
+
+For any $d$-tuples of real numbers $(a_e)_{e \in E(F)}$ and $(b_e)_{e \in E(F)}$, telescoping gives
+\[
+  \left| \prod_{e \in E(F)} a_e - \prod_{e \in E(F)} b_e \right|
+  \le \sum_{e_0 \in E(F)} |a_{e_0} - b_{e_0}| \prod_{e \in E(F) \setminus \{e_0\}} \max(|a_e|, |b_e|).
+\]
+For $b_e = \tau_m(a_e)$ ($m \ge 1$) with $|a_e| \le U_e$ ($U_e \ge 0$), we have $\max(|a_e|, |b_e|) \le U_e$ and $|a_{e_0} - \tau_m(a_{e_0})| \le U_{e_0} \one_{\{U_{e_0} > m\}} \le U_{e_0}^2 / m$. Applying Cauchy--Schwarz together with the arithmetic--geometric mean inequality $\prod_{e \ne e_0} U_e^2 \le \frac{1}{d - 1} \sum_{e \ne e_0} U_e^{2(d - 1)}$ when $d \ge 2$ (and the empty product~$1$ when $d = 1$), and observing that each ordered edge $e = (a, b)$ projects both the uniform measure on $[N_n]^V$ and $\lambda^{\otimes V}$ on~$I^V$ onto the product measure on pairs, we obtain uniformly in $n \ge 0$ and $m \ge 1$ (\leandecl{finite\_truncated\_tail}{1900}):
+\[
+  \bigl| t(F, G_{\eta(n)}) - t^{(m)}(F, G_{\eta(n)}) \bigr|
+  \le \frac{d \, \widetilde{C}_4^{1/2} \, \widetilde{C}_{2(d - 1)}^{1/2}}{m},
+\]
+where $t^{(m)}(F, G_{\eta(n)})$ truncates each edge weight $\langle y_{\rho(e)}, g_{\eta(n)} \rangle$ by~$\tau_m$. The same bound compares $t(F, (K_{\rho(e)}))$ with $t(F, (K^{(m)}_{\rho(e)}))$: we have $|K_r| \le u_{\lim}$ and $|K^{(m)}_r| \le u_{\lim}$ almost everywhere with $\int_{I^2} u_{\lim}^{2(d - 1)} \, d\lambda^{\otimes 2} \le \widetilde{C}_{2(d - 1)}$, while Jensen's inequality on $|t - \tau_m(t)|^2 \le |t|^4 / m^2$ gives $\|K_{k, r} - K^{(m)}_{k, r}\|_{L^2(I^2)} \le \widetilde{C}_4^{1/2} / m$ for all~$k$ and hence $\|K_r - K^{(m)}_r\|_{L^2(I^2)} \le \widetilde{C}_4^{1/2} / m$, yielding
+\[
+  \bigl| t(F, (K_{\rho(e)})) - t(F, (K^{(m)}_{\rho(e)})) \bigr|
+  \le \frac{d \, \widetilde{C}_4^{1/2} \, \widetilde{C}_{2(d - 1)}^{1/2}}{m}.
+\]
+Choose $m \ge 1$ so that $d \, \widetilde{C}_4^{1/2} \, \widetilde{C}_{2(d - 1)}^{1/2} / m < \varepsilon / 5$. With $m$ fixed, choose $k > \max(\{m\} \cup \{\rho(e) : e \in E(F)\})$ large enough that:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2.2em]
+\item $4 d m^d / (k + 1) < \varepsilon / 5$, so by Lemma~\ref{lem:counting} the truncated density $t^{(m)}(F, G_{\eta(n)})$ differs by less than $\varepsilon / 5$ from the block-averaged density $t(F, (\alpha^{(m)}_{\eta(n), k, \rho(e)}))$ for every $n \ge 0$; and
+\item $d m^{d - 1} \|K^{(m)}_{\rho(e)} - K^{(m)}_{k, \rho(e)}\|_{L^1(I^2)} < \varepsilon / 5$ for every $e \in E(F)$ (by $L^2$, hence $L^1$, convergence $K^{(m)}_{k, r} \to K^{(m)}_r$), whence $\bigl|t(F, (K^{(m)}_{k, \rho(e)})) - t(F, (K^{(m)}_{\rho(e)}))\bigr| < \varepsilon / 5$.
+\end{enumerate}
+Finally, for fixed $m$ and~$k$, expanding $t(F, (K^{(m)}_{k, \rho(e)}))$ over $\{I_{k, a} : a \in [Q_k]\}$ gives the finite sum
+\[
+  \sum_{a : [V] \to [Q_k]} \left( \prod_{v \in [V]} p_k(a(v)) \right) \prod_{e \in E(F)} \alpha^{(m)}_{k, \rho(e)}\bigl(a(e_1), a(e_2)\bigr),
+\]
+which is the limit as $n \to \infty$ of the corresponding finite sum for $p_{\eta(n), k}$ and $\alpha^{(m)}_{\eta(n), k, \rho(e)}$, namely $t(F, (\alpha^{(m)}_{\eta(n), k, \rho(e)}))$. Thus for all sufficiently large~$n$ this middle discrepancy is also less than $\varepsilon / 5$, giving $\bigl|t(F, G_{\eta(n)}) - t(F, (K_{\rho(e)}))\bigr| < \varepsilon$. Since $\varepsilon > 0$ was arbitrary and $(t(F, G_n))_{n \ge 0}$ converges, claim~(5) holds.
+\end{proof}
+
+\section{Real Hilbert--Schmidt Odd-Path Approximation}\label{sec:hs}
+
+Every $K \in L^2(I^2)$ defines a bounded linear \emph{Hilbert--Schmidt integral operator} $T_K : L^2(I) \to L^2(I)$ (\leandecl{hsOp}{4366}) given for $f \in L^2(I)$ by
+\[
+  (T_K f)(x) = \int_I K(x, y) f(y) \, d\lambda(y) \qquad \text{for $\lambda$-almost every } x \in I,
+\]
+with $\|T_K\| \le \|K\|_{L^2(I^2)}$ by Cauchy--Schwarz and Fubini's theorem, linearity in~$K$, and inner-product identity
+\[
+  \langle g, T_K f \rangle_{L^2(I)} = \int_{I^2} K(x, y) g(x) f(y) \, d\lambda^{\otimes 2}(x, y) \qquad (f, g \in L^2(I)).
+\]
+When $K(x, y) = K(y, x)$ almost everywhere, $T_K$ is symmetric: $\langle T_K f, g \rangle_{L^2(I)} = \langle f, T_K g \rangle_{L^2(I)}$ for all $f, g \in L^2(I)$ (\leandecl{hs\_sym}{4494}).
+
+For a measurable kernel $K : I^2 \to \R$, define its \emph{iterated convolution kernels} $K^{\circ d} : I^2 \to \R$ ($d \ge 0$, \leandecl{iterK}{4263}) recursively by $K^{\circ 0} = 0$, $K^{\circ 1}(x, y) = K(x, y)$, and
+\[
+  K^{\circ(d + 1)}(x, y) = \int_I K^{\circ d}(x, t) K(t, y) \, d\lambda(t) \qquad (d \ge 1).
+\]
+For $\varphi \in L^2(I)$, write $\varphi \otimes \varphi \in L^2(I^2)$ (\leandecl{tensL2}{4813}) for the symmetric rank-one kernel $(x, y) \mapsto \varphi(x) \varphi(y)$, which satisfies $\langle \varphi \otimes \varphi, \psi \otimes \psi \rangle_{L^2(I^2)} = \langle \varphi, \psi \rangle_{L^2(I)}^2$, $T_{\varphi \otimes \varphi}(f) = \langle \varphi, f \rangle_{L^2(I)} \varphi$, and $\langle K, \varphi \otimes \varphi \rangle_{L^2(I^2)} = \langle T_K \varphi, \varphi \rangle_{L^2(I)}$.
+
+\begin{lemma}[Compactness, spectral extraction, and convolution powers; \leandecl{compact\_hsOp}{4603}, \leandecl{eq0\_of\_hsOp0}{4638}, \leandecl{ex\_unit\_eig}{4662}, and \leandecl{hs\_itK}{4862}]\label{lem:hs-basic}
+The following properties hold.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item For every $K \in L^2(I^2)$, the operator $T_K : L^2(I) \to L^2(I)$ is compact, and if $T_K = 0$ then $K = 0$ in $L^2(I^2)$.
+\item Let $H$ be a real Hilbert space and let $T : H \to H$ be a nonzero compact symmetric bounded linear operator. Then there exist a unit vector $\varphi \in H$ ($\|\varphi\|_H = 1$) and an eigenvalue $\lambda \in \{+\|T\|, -\|T\|\}$ such that $T \varphi = \lambda \varphi$.
+\item Let $K : I^2 \to \R$ be measurable and belong to $L^2(I^2)$. Then for every integer $d \ge 1$, the kernel $K^{\circ d}$ is measurable, belongs to $L^2(I^2)$ with $\|K^{\circ d}\|_{L^2(I^2)} \le \|K\|_{L^2(I^2)}^d$, and its $L^2(I^2)$-class $[K^{\circ d}]$ satisfies $T_{[K^{\circ d}]} = (T_{[K]})^d$. If $K$ is symmetric, then $K^{\circ d}(x, y) = K^{\circ d}(y, x)$ for $\lambda^{\otimes 2}$-almost every $(x, y) \in I^2$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) The set $\cA \subseteq C(I^2)$ of finite tensor sums $F(x, y) = \sum_{i=1}^m a_i(x) b_i(y)$ with $a_i, b_i \in C(I)$ is a unital subalgebra separating points of the compact space~$I^2$, hence is uniformly dense in $C(I^2)$ by Stone--Weierstrass. Since $C(I^2)$ is dense in $L^2(I^2)$ and $\|F\|_{L^2(I^2)} \le \|F\|_{C(I^2)}$, for every $\varepsilon > 0$ there exist $u_1, \dots, u_m, v_1, \dots, v_m \in L^2(I)$ such that $K'(x, y) = \sum_{i=1}^m u_i(x) v_i(y)$ satisfies $\|K - K'\|_{L^2(I^2)} < \varepsilon$ and $T_{K'}(f) = \sum_{i=1}^m \langle v_i, f \rangle_{L^2(I)} u_i$. The finite-rank operator $T_{K'}$ sends the closed unit ball $B_{L^2(I)}$ into the compact image of $\prod_{i=1}^m [-\|v_i\|, \|v_i\|]$ under $a \mapsto \sum_{i=1}^m a_i u_i$, while $\|T_K - T_{K'}\| \le \|K - K'\|_{L^2(I^2)} < \varepsilon$; thus $T_K(B_{L^2(I)})$ is totally bounded and has compact closure in $L^2(I)$. Moreover, if $T_K = 0$, then $\langle K, K' \rangle_{L^2(I^2)} = \sum_{i=1}^m \langle u_i, T_K v_i \rangle_{L^2(I)} = 0$, giving $\|K\|_{L^2(I^2)}^2 = \langle K, K - K' \rangle_{L^2(I^2)} \le \|K\|_{L^2(I^2)} \varepsilon$ for all $\varepsilon > 0$, so $K = 0$.
+
+(2) Since $\|T\| > 0$, choose unit vectors $(f_n)_{n \ge 0}$ in~$H$ with $\|T f_n\|_H \to \|T\|$. Using symmetry of~$T$, $\langle T^2 f_n, f_n \rangle_H = \|T f_n\|_H^2 \to \|T\|^2$, and $\|T^2 f_n\|_H \le \|T\| \|T f_n\|_H \le \|T\|^2$, we have
+\[
+  \bigl\|T^2 f_n - \|T\|^2 f_n\bigr\|_H^2 = \|T^2 f_n\|_H^2 - 2 \|T\|^2 \|T f_n\|_H^2 + \|T\|^4 \to 0.
+\]
+By compactness of~$T$, pass to a subsequence with $T f_{n_j} \to w \in H$, where $\|w\|_H = \|T\| > 0$. Then $T w = \lim_j T^2 f_{n_j}$, so $\|T\|^2 f_{n_j} \to T w$ and $f_{n_j} \to \|T\|^{-2} T w$, whence $T^2 w = \|T\|^2 w$, that is, $(T - \|T\| I)(T + \|T\| I) w = 0$. If $v = (T + \|T\| I) w \ne 0$, then $\varphi = v / \|v\|_H$ satisfies $\|\varphi\|_H = 1$ and $T \varphi = \|T\| \varphi$; otherwise $T w = -\|T\| w$, and $\varphi = w / \|w\|_H$ satisfies $\|\varphi\|_H = 1$ and $T \varphi = -\|T\| \varphi$.
+
+(3) Proceed by induction on $d \ge 1$; the base case $d = 1$ is immediate. Given the assertions for~$d$, measurability of $K^{\circ(d+1)}$ follows from Fubini--Tonelli measurability of parametric integrals, and Cauchy--Schwarz gives
+\[
+  K^{\circ(d+1)}(x, y)^2 \le \left( \int_I K^{\circ d}(x, t)^2 \, d\lambda(t) \right) \left( \int_I K(t, y)^2 \, d\lambda(t) \right),
+\]
+whose integral over $(x, y) \in I^2$ yields $\|K^{\circ(d+1)}\|_{L^2(I^2)}^2 \le \|K^{\circ d}\|_{L^2(I^2)}^2 \|K\|_{L^2(I^2)}^2$. For all $f, g \in L^2(I)$, Fubini's theorem (applicable since $\int_{I^3} |K^{\circ d}(x, t) K(t, y) g(x) f(y)| \, dx \, dt \, dy \le \|K^{\circ d}\|_{L^2} \|K\|_{L^2} \|g\|_{L^2} \|f\|_{L^2} < \infty$) yields
+\begin{align*}
+  \langle g, T_{[K^{\circ(d+1)}]} f \rangle_{L^2(I)}
+  &= \int_I g(x) \left( \int_I K^{\circ d}(x, t) \left( \int_I K(t, y) f(y) \, d\lambda(y) \right) d\lambda(t) \right) d\lambda(x) \\
+  &= \int_{I^2} K^{\circ d}(x, t) g(x) (T_{[K]} f)(t) \, d\lambda^{\otimes 2}(x, t) \\
+  &= \langle g, T_{[K^{\circ d}]}(T_{[K]} f) \rangle_{L^2(I)}
+   = \langle g, (T_{[K]})^{d+1} f \rangle_{L^2(I)},
+\end{align*}
+so $T_{[K^{\circ(d+1)}]} = (T_{[K]})^{d+1}$. Finally, if $K$ is symmetric, then $T_{[K]}$ and hence $T_{[K^{\circ d}]} = (T_{[K]})^d$ are symmetric, so applying~(1) to the difference between $[K^{\circ d}]$ and its coordinate swap shows $K^{\circ d}(x, y) = K^{\circ d}(y, x)$ for $\lambda^{\otimes 2}$-almost every $(x, y) \in I^2$.
+\end{proof}
+
+We now prove the spectral approximation theorem by which strictly higher odd convolution powers recover every symmetric $L^2$ kernel.
+
+\begin{theorem}[Real Hilbert--Schmidt odd-path approximation; \leandecl{sym\_mem\_odd}{4984}]\label{thm:odd-hs}
+Let $K : I^2 \to \R$ be a measurable symmetric kernel belonging to $L^2(I^2)$. Then $[K]$ belongs to the topological closure in $L^2(I^2)$ of the linear subspace
+\[
+  \spn_{\R} \bigl\{ [K^{\circ(2k+1)}] : k \in \N, \, k \ge 1 \bigr\} \subseteq L^2(I^2).
+\]
+\end{theorem}
+
+\begin{proof}
+Write $K_2 = [K] \in L^2(I^2)$. Construct recursively residual symmetric kernels $(R_n)_{n \ge 0}$ in $L^2(I^2)$, real scalars $(\lambda_n)_{n \ge 0}$, and vectors $(\varphi_n)_{n \ge 0}$ in $L^2(I)$ by putting $R_0 = K_2$ and, given~$R_n$:
+\begin{itemize}[leftmargin=1.8em]
+\item if $T_{R_n} = 0$, set $\lambda_n = 0$, $\varphi_n = 0$, and $R_{n+1} = R_n$;
+\item if $T_{R_n} \ne 0$, apply Lemma~\ref{lem:hs-basic}(1)--(2) to the nonzero compact symmetric operator $T_{R_n}$ to choose $\varphi_n \in L^2(I)$ with $\|\varphi_n\|_{L^2(I)} = 1$ and $\lambda_n \in \R$ with $|\lambda_n| = \|T_{R_n}\| > 0$ such that $T_{R_n} \varphi_n = \lambda_n \varphi_n$, and set $R_{n+1} = R_n - \lambda_n (\varphi_n \otimes \varphi_n)$.
+\end{itemize}
+By induction on~$n$, $K_2 - R_n = \sum_{j=0}^{n-1} \lambda_j (\varphi_j \otimes \varphi_j)$, and whenever $j < n$ with $\lambda_j \ne 0$ we have $T_{R_n} \varphi_j = 0$: indeed $T_{R_{j+1}} \varphi_j = T_{R_j} \varphi_j - \lambda_j \langle \varphi_j, \varphi_j \rangle \varphi_j = 0$, and if $T_{R_m} \varphi_j = 0$ for some $m \ge j + 1$ with $\lambda_m \ne 0$, then $\lambda_m \langle \varphi_m, \varphi_j \rangle = \langle T_{R_m} \varphi_m, \varphi_j \rangle = \langle \varphi_m, T_{R_m} \varphi_j \rangle = 0$, giving $\langle \varphi_m, \varphi_j \rangle = 0$ and thus $T_{R_{m+1}} \varphi_j = 0$. Consequently, the nonzero $\varphi_j$ are pairwise orthonormal, $T_{K_2} \varphi_j = \lambda_j \varphi_j$ for all $j \ge 0$ (including when $\lambda_j = 0$, as $\varphi_j = 0$), and $\langle R_n, \varphi_n \otimes \varphi_n \rangle_{L^2(I^2)} = \langle T_{R_n} \varphi_n, \varphi_n \rangle_{L^2(I)} = \lambda_n$ whenever $\lambda_n \ne 0$. Hence
+\[
+  \|R_{n+1}\|_{L^2(I^2)}^2 = \|R_n\|_{L^2(I^2)}^2 - \lambda_n^2 \qquad \text{for all } n \ge 0,
+\]
+so $\sum_{j=0}^{n-1} \lambda_j^2 = \|K_2\|_{L^2(I^2)}^2 - \|R_n\|_{L^2(I^2)}^2 \le \|K_2\|_{L^2(I^2)}^2$. Therefore $(\lambda_j)_{j \ge 0} \in \ell^2(\N)$, $\lambda_n \to 0$, and $\|T_{R_n}\| = |\lambda_n| \to 0$. In particular, if $f \in L^2(I)$ satisfies $\langle \varphi_j, f \rangle = 0$ for every $j \ge 0$, then $T_{K_2} f = T_{R_n} f$ for every~$n$, so $\|T_{K_2} f\| \le \|T_{R_n}\| \|f\| \to 0$ and $T_{K_2} f = 0$.
+
+Next note the Hilbert--Schmidt expansion identity: whenever $L \in L^2(I^2)$ and $(c_j)_{j \ge 0} \in \ell^2(\N)$ satisfy $c_j = 0$ whenever $\lambda_j = 0$, $T_L \varphi_j = c_j \varphi_j$ for all $j \ge 0$, and $T_L f = 0$ for all $f \in \{\varphi_j : j \ge 0\}^\perp$, the partial sums $S_N = \sum_{j=0}^{N-1} c_j (\varphi_j \otimes \varphi_j)$ converge in $L^2(I^2)$ to~$L$, and $\|L\|_{L^2(I^2)}^2 = \sum_{j=0}^\infty c_j^2$. Indeed, the nonzero rank-one kernels $\varphi_j \otimes \varphi_j$ are orthonormal in $L^2(I^2)$ (as $\langle \varphi_i \otimes \varphi_i, \varphi_j \otimes \varphi_j \rangle = \langle \varphi_i, \varphi_j \rangle^2 = \delta_{ij}$), so $(S_N)$ converges in $L^2(I^2)$ to some $S_\infty$ with $\|S_\infty\|_{L^2(I^2)}^2 = \sum_{j=0}^\infty c_j^2$. By continuity of $K' \mapsto T_{K'}$, the operator $T_{S_\infty}$ coincides with $T_L$ on every $\varphi_j$ and vanishes on $\{\varphi_j\}^\perp$; subtracting $\sum_{\lambda_j \ne 0} \langle \varphi_j, f \rangle \varphi_j$ from an arbitrary $f \in L^2(I)$ leaves a vector in $\{\varphi_j\}^\perp$, so $T_{L - S_\infty} = 0$ and therefore $L = S_\infty$ by Lemma~\ref{lem:hs-basic}(1).
+
+By Lemma~\ref{lem:hs-basic}(3), for each $k \ge 1$ the kernel $[K^{\circ(2k+1)}]$ satisfies $T_{[K^{\circ(2k+1)}]} = T_{K_2}^{2k+1}$, hence has eigenvalue $\lambda_j^{2k+1}$ on each $\varphi_j$ and vanishes on $\{\varphi_j\}^\perp$. Fix $R = \|K_2\|_{L^2(I^2)} + 1 > 0$, so $|\lambda_j| \le \|K_2\|_{L^2(I^2)} < R$ for all $j \ge 0$. For each integer $M \ge 1$, set
+\[
+  P_M = \sum_{k=1}^M (-1)^{k+1} \binom{M}{k} R^{-2k} [K^{\circ(2k+1)}]
+  \in \spn_{\R} \bigl\{ [K^{\circ(2k+1)}] : k \ge 1 \bigr\}.
+\]
+By the binomial identity~\eqref{eq:odd-poly},
+\[
+  q_M(t) = \sum_{k=1}^M (-1)^{k+1} \binom{M}{k} R^{-2k} t^{2k+1}
+  = -t \sum_{k=1}^M \binom{M}{k} \left(-\frac{t^2}{R^2}\right)^k
+  = t - t \left(1 - \frac{t^2}{R^2}\right)^M,
+\]
+so $L_M = P_M - K_2$ satisfies the expansion identity with coefficients $c_{M, j} = q_M(\lambda_j) - \lambda_j = -\lambda_j (1 - \lambda_j^2 / R^2)^M$, giving
+\[
+  \|P_M - K_2\|_{L^2(I^2)}^2 = \sum_{j=0}^\infty \lambda_j^2 \left(1 - \frac{\lambda_j^2}{R^2}\right)^{2M}.
+\]
+For every $j \ge 0$, we have $0 \le 1 - \lambda_j^2 / R^2 \le 1$, so the $j$-th term never exceeds $\lambda_j^2$; it equals~$0$ when $\lambda_j = 0$, and converges to~$0$ as $M \to \infty$ when $\lambda_j \ne 0$ because $0 < \lambda_j^2 / R^2 < 1$. Given $\varepsilon > 0$, pick $N$ with $\sum_{j=N}^\infty \lambda_j^2 < \varepsilon^2 / 2$, and then choose $M \ge 1$ with $\sum_{j=0}^{N-1} \lambda_j^2 (1 - \lambda_j^2 / R^2)^{2M} < \varepsilon^2 / 2$. Then $\|P_M - K_2\|_{L^2(I^2)} < \varepsilon$.
+\end{proof}
+
+\section{Odd-Path Projection, Level-Set Patching, and Proof of Theorem~\ref{thm:suff}}\label{sec:suff}
+
+\subsection{Simple odd cycles and two-path theta graphs}
+Let $X$ be a real Banach space and let $k, k_1, k_2 \ge 1$ be integers. Using the internal $(2k + 1)$-path edge set \leandecl{oddPathE}{5386}, we define two families of simple $X^*$-decorated test graphs:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item \textbf{The odd-path $(2k + 2)$-cycle $C_{2k+2}(\psi, \varphi)$} ($\psi, \varphi \in X^*$; \leandecl{oddCT}{5710}): vertex set $[2k + 2]$, with base edge $(0, 1)$ labelled~$\varphi$ and the $2k + 1 \ge 3$ edges $(0, 2)$, $(2, 3)$, $(3, 4)$, $\dots$, $(2k, 2k + 1)$, $(1, 2k + 1)$ forming a simple path of length $2k + 1$ between~$0$ and~$1$, each labelled~$\psi$.
+\item \textbf{The two-path theta graph $\Theta_{k_1, k_2}(\psi_1, \psi_2)$} ($\psi_1, \psi_2 \in X^*$; \leandecl{glueCT}{5723}): vertex set $[2 + 2k_1 + 2k_2]$, with shared endpoints~$0$ and~$1$ (and \emph{no} edge $(0, 1)$), a first internal path $0$--$2$--$3$--$\cdots$--$(2k_1 + 1)$--$1$ of length $2k_1 + 1 \ge 3$ with all edges labelled~$\psi_1$, and a vertex-disjoint second internal path $0$--$(2 + 2k_1)$--$(3 + 2k_1)$--$\cdots$--$(1 + 2k_1 + 2k_2)$--$1$ of length $2k_2 + 1 \ge 3$ with all edges labelled~$\psi_2$.
+\end{enumerate}
+In both families every edge $(a, b)$ satisfies $a < b$ and no two edges share both endpoints. For a target graph $G = (N, g)$, an integer $k \ge 1$, a functional $\psi \in X^*$, and $a, b \in [N]$, define the normalized finite $(2k + 1)$-path weight (\leandecl{finOddP}{5741})
+\[
+  P_{G, k, \psi}(a, b)
+  = \frac{1}{N^{2k}} \sum_{u_1, \dots, u_{2k} \in [N]}
+    \langle \psi, g(a, u_1) \rangle
+    \left( \prod_{s=1}^{2k - 1} \langle \psi, g(u_s, u_{s+1}) \rangle \right)
+    \langle \psi, g(u_{2k}, b) \rangle.
+\]
+
+\begin{lemma}[Odd-cycle and theta-graph integral identities; \leandecl{oddP\_ae\_iter}{5509}, \leandecl{density\_oddCycleTest}{5749}, \leandecl{oddC\_int}{5801}, and \leandecl{glueC\_int}{5864}]\label{lem:cycle-theta}
+Let $k, k_1, k_2 \ge 1$, let $(K_r)_{r \ge 0}$ be measurable symmetric kernels on~$I^2$ such that $\int_{I^2} |K_r(z)|^d \, d\lambda^{\otimes 2}(z) < \infty$ for all $r \ge 0$ and integers $d \ge 1$, and let $(y_r)_{r \ge 0}$ be a sequence in~$X^*$.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item For every $r \ge 0$, the path integral
+\[
+  p_{r, k}(x_0, x_1)
+  = \int_{I^{2k}} K_r(x_0, t_1) \left( \prod_{s=1}^{2k - 1} K_r(t_s, t_{s+1}) \right) K_r(t_{2k}, x_1) \, d\lambda^{\otimes 2k}(t)
+\]
+agrees with $K_r^{\circ(2k+1)}(x_0, x_1)$ for $\lambda^{\otimes 2}$-almost every $(x_0, x_1) \in I^2$.
+\item For every $r, s \ge 0$, setting $\rho(0, 1) = s$ and $\rho(e) = r$ on the remaining $2k + 1$ edges of $C_{2k+2}(y_r, y_s)$ gives
+\[
+  \int_{I^{2k+2}} \prod_{e \in E(C_{2k+2})} K_{\rho(e)}(x_{e_1}, x_{e_2}) \, d\lambda^{\otimes(2k+2)}(x)
+  = \int_{I^2} K_r^{\circ(2k+1)}(z) K_s(z) \, d\lambda^{\otimes 2}(z),
+\]
+and for every target graph $G = (N, g)$ and every $\varphi \in X^*$,
+\[
+  t\bigl(C_{2k+2}(y_r, \varphi), G\bigr)
+  = \frac{1}{N^2} \sum_{a, b \in [N]} \langle \varphi, g(a, b) \rangle \, P_{G, k, y_r}(a, b).
+\]
+\item For every $r_1, r_2 \ge 0$ and every target graph $G = (N, g)$,
+\[
+  t\bigl(\Theta_{k_1, k_2}(y_{r_1}, y_{r_2}), G\bigr)
+  = \frac{1}{N^2} \sum_{a, b \in [N]} P_{G, k_1, y_{r_1}}(a, b) P_{G, k_2, y_{r_2}}(a, b),
+\]
+and, with $\rho(e) = r_1$ on the first path and $\rho(e) = r_2$ on the second path,
+\[
+  \int_{I^{2 + 2k_1 + 2k_2}} \prod_{e \in E(\Theta_{k_1, k_2})} K_{\rho(e)}(x_{e_1}, x_{e_2}) \, d\lambda^{\otimes(2 + 2k_1 + 2k_2)}(x)
+  = \int_{I^2} K_{r_1}^{\circ(2k_1+1)}(z) K_{r_2}^{\circ(2k_2+1)}(z) \, d\lambda^{\otimes 2}(z).
+\]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+By the arithmetic--geometric mean inequality $\prod_{i=1}^m |a_i| \le \frac{1}{m} \sum_{i=1}^m |a_i|^m$ and $K_r \in \bigcap_{d \ge 1} L^d(I^2)$, every edge-product integrand above is absolutely integrable over its product cube (\leandecl{int\_eprod}{5458}).
+
+(1) Inducting on the number of internal vertices $q \ge 1$, decomposing $I^q \cong I^{q - 1} \times I$, and applying Tonelli's theorem shows that $|K_r|^{\circ(q+1)}(x_0, x_1) < \infty$ for $\lambda^{\otimes 2}$-almost every $(x_0, x_1)$, whereupon Fubini's theorem peels off $t_q \in I$ to give
+\begin{align*}
+  \int_{I^q} K_r(x_0, t_1) \left(\prod_{s=1}^{q-1} K_r(t_s, t_{s+1})\right) K_r(t_q, x_1) \, d\lambda^{\otimes q}(t)
+  &= \int_I K_r^{\circ q}(x_0, t_q) K_r(t_q, x_1) \, d\lambda(t_q) \\
+  &= K_r^{\circ(q+1)}(x_0, x_1)
+\end{align*}
+for $\lambda^{\otimes 2}$-almost every $(x_0, x_1)$. Setting $q = 2k$ yields~(1).
+
+(2) Separating $(x_0, x_1)$ from $(x_2, \dots, x_{2k+1})$ via $I^{2k+2} \cong I^2 \times I^{2k}$ and applying symmetry $K_r(x_1, x_{2k+1}) = K_r(x_{2k+1}, x_1)$, Fubini's theorem, and~(1) reduces the cycle integral to $\int_{I^2} K_s(x_0, x_1) p_{r, k}(x_0, x_1) \, d\lambda^{\otimes 2}(x_0, x_1) = \int_{I^2} K_r^{\circ(2k+1)}(z) K_s(z) \, d\lambda^{\otimes 2}(z)$. The discrete formula follows identically by summing first over $(v(0), v(1)) = (a, b)$ and using symmetry of~$g$.
+
+(3) Separating $(0, 1)$, the first internal path $(2, \dots, 2k_1 + 1)$, and the second internal path $(2 + 2k_1, \dots, 1 + 2k_1 + 2k_2)$ factors the sum over $[N]^{2 + 2k_1 + 2k_2}$ for each fixed $(v(0), v(1)) = (a, b)$ into the product of the two path sums. In the continuum, the measure-preserving decomposition $I^{2 + 2k_1 + 2k_2} \cong I^2 \times I^{2k_1} \times I^{2k_2}$, symmetry on the two terminal edges incident to~$1$, Fubini's theorem, and~(1) factor the inner integral for $\lambda^{\otimes 2}$-almost every $(x_0, x_1) \in I^2$ as $p_{r_1, k_1}(x_0, x_1) p_{r_2, k_2}(x_0, x_1) = K_{r_1}^{\circ(2k_1+1)}(x_0, x_1) K_{r_2}^{\circ(2k_2+1)}(x_0, x_1)$.
+\end{proof}
+
+\subsection{Orthogonal projection and level-set Radon--Nikod\'ym patching}
+
+\begin{proposition}[Construction of the Bochner graphon on~$E$]\label{prop:patch}
+Let $E$ be a separable, weakly sequentially complete real Banach space with the Radon--Nikod\'ym property, let $(y_r)_{r \ge 0}$ be a $1$-norming sequence in~$B_{E^*}$, and let $(G_n)_{n \ge 0}$ be a homomorphism-convergent sequence of $E$-decorated target graphs with $M_p(G_n) \le C_p < \infty$ for every $p \in [1, \infty)$. Let $(K_r)_{r \ge 0}$ and $u$ be given by Proposition~\ref{prop:kkls}. Then there exists an $E$-valued Bochner graphon $W_0 \in \cW_{\Boch}(E)$ such that:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $W_0(x, y) = W_0(y, x)$ for all $(x, y) \in I^2$;
+\item for every $r \ge 0$, $\langle y_r, W_0(z) \rangle = K_r(z)$ for $\lambda^{\otimes 2}$-almost every $z \in I^2$; and
+\item $\|W_0(z)\|_E = u(z)$ for $\lambda^{\otimes 2}$-almost every $z \in I^2$, so $\int_{I^2} \|W_0(z)\|_E^p \, d\lambda^{\otimes 2}(z) \le C_p$ for every $p \in [1, \infty)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Set $\Gamma = \{(r, k) \in \N^2 : k \ge 1\}$. For each $\gamma = (r, k) \in \Gamma$, put $\kappa_\gamma = [K_r^{\circ(2k+1)}] \in L^2(I^2)$ (by Lemma~\ref{lem:hs-basic}(3)) and define the vectors
+\[
+  w_{\gamma, n} = \frac{1}{N_n^2} \sum_{a, b \in [N_n]} P_{G_n, k, y_r}(a, b) \, g_n(a, b) \in E \qquad (n \ge 0).
+\]
+For every $\varphi \in E^*$, Lemma~\ref{lem:cycle-theta}(2) gives $\langle \varphi, w_{\gamma, n} \rangle = t(C_{2k+2}(y_r, \varphi), G_n)$, which converges as $n \to \infty$. By weak sequential completeness of~$E$, there exists a unique $v_\gamma \in E$ with
+\[
+  \langle \varphi, v_\gamma \rangle = \lim_{n \to \infty} \langle \varphi, w_{\gamma, n} \rangle = \lim_{n \to \infty} t\bigl(C_{2k+2}(y_r, \varphi), G_n\bigr) \qquad (\varphi \in E^*).
+\]
+Evaluating at $\varphi = y_s$ ($s \ge 0$) and applying Proposition~\ref{prop:kkls}(5) and Lemma~\ref{lem:cycle-theta}(2) gives
+\begin{equation}\label{eq:pairing}
+  \langle y_s, v_\gamma \rangle = \int_{I^2} K_r^{\circ(2k+1)}(z) K_s(z) \, d\lambda^{\otimes 2}(z) = \langle \kappa_\gamma, [K_s] \rangle_{L^2(I^2)} \qquad (\gamma = (r, k) \in \Gamma, \, s \ge 0).
+\end{equation}
+
+\smallskip
+\noindent\textbf{Step~1 (Theta-graph Hilbert-space estimate).}
+Consider any finite formal real linear combination $\sum_{i=1}^m c_i e_{\gamma_i}$ with $\gamma_i = (r_i, k_i) \in \Gamma$. For every $\varphi \in B_{E^*}$ and every $n \ge 0$, Cauchy--Schwarz over $(a, b) \in [N_n]^2$ yields
+\begin{align*}
+  \left\langle \varphi, \sum_{i=1}^m c_i w_{\gamma_i, n} \right\rangle^2
+  &= \left( \frac{1}{N_n^2} \sum_{a, b \in [N_n]} \langle \varphi, g_n(a, b) \rangle \sum_{i=1}^m c_i P_{G_n, k_i, y_{r_i}}(a, b) \right)^2 \\
+  &\le \left( \frac{1}{N_n^2} \sum_{a, b \in [N_n]} \|g_n(a, b)\|_E^2 \right)
+       \left( \frac{1}{N_n^2} \sum_{a, b \in [N_n]} \left( \sum_{i=1}^m c_i P_{G_n, k_i, y_{r_i}}(a, b) \right)^2 \right) \\
+  &\le C_2 \sum_{i=1}^m \sum_{j=1}^m c_i c_j \, t\bigl(\Theta_{k_i, k_j}(y_{r_i}, y_{r_j}), G_n\bigr),
+\end{align*}
+using $|\langle \varphi, g_n(a, b) \rangle| \le \|g_n(a, b)\|_E$, $0 \le M_2(G_n) \le C_2$, and Lemma~\ref{lem:cycle-theta}(3). Every edge label of $\Theta_{k_i, k_j}(y_{r_i}, y_{r_j})$ belongs to $\{y_{r_i}, y_{r_j}\}$, so letting $n \to \infty$ and combining Proposition~\ref{prop:kkls}(5) with Lemma~\ref{lem:cycle-theta}(3) gives
+\[
+  \left\langle \varphi, \sum_{i=1}^m c_i v_{\gamma_i} \right\rangle^2
+  \le C_2 \sum_{i=1}^m \sum_{j=1}^m c_i c_j \langle \kappa_{\gamma_i}, \kappa_{\gamma_j} \rangle_{L^2(I^2)}
+  = C_2 \left\| \sum_{i=1}^m c_i \kappa_{\gamma_i} \right\|_{L^2(I^2)}^2.
+\]
+Taking the supremum over $\varphi \in B_{E^*}$ establishes~\eqref{eq:theta-bound}: $\bigl\|\sum_{i=1}^m c_i v_{\gamma_i}\bigr\|_E \le C_2^{1/2} \bigl\|\sum_{i=1}^m c_i \kappa_{\gamma_i}\bigr\|_{L^2(I^2)}$.
+
+\smallskip
+\noindent\textbf{Step~2 (Continuous extension and orthogonal projection).}
+Let $H_0 = \spn_{\R}\{\kappa_\gamma : \gamma \in \Gamma\} \subseteq L^2(I^2)$ and let $H_{\cU} = \overline{H_0} \subseteq L^2(I^2)$. By~\eqref{eq:theta-bound}, $\sum_i c_i \kappa_{\gamma_i} = 0$ implies $\sum_i c_i v_{\gamma_i} = 0$, so there is a well-defined linear map $S_0 : H_0 \to E$ with $S_0(\kappa_\gamma) = v_\gamma$ and $\|S_0(h)\|_E \le C_2^{1/2} \|h\|_{L^2(I^2)}$ for all $h \in H_0$. By completeness of~$E$, $S_0$ extends uniquely by continuity to a bounded linear operator $\overline{S} : H_{\cU} \to E$ with $\|\overline{S}\| \le C_2^{1/2}$.
+
+Let $P_{H_{\cU}} : L^2(I^2) \to H_{\cU}$ be the orthogonal projection onto the closed subspace $H_{\cU}$ of the real Hilbert space $L^2(I^2)$, and set $T_2 = \overline{S} \circ P_{H_{\cU}} : L^2(I^2) \to E$. Fix $s \ge 0$. Linearity of~\eqref{eq:pairing} and density of~$H_0$ in~$H_{\cU}$ give $\langle y_s, \overline{S}(h) \rangle = \langle h, [K_s] \rangle_{L^2(I^2)}$ for all $h \in H_{\cU}$. For any $g \in L^2(I^2)$, we have $g - P_{H_{\cU}} g \in H_{\cU}^\perp$, while Theorem~\ref{thm:odd-hs} applied to the symmetric kernel $K_s \in L^2(I^2)$ yields
+\[
+  [K_s] \in \overline{\spn}_{\R}\bigl\{ [K_s^{\circ(2k+1)}] : k \ge 1 \bigr\} \subseteq H_{\cU},
+\]
+so $\langle g - P_{H_{\cU}} g, [K_s] \rangle_{L^2(I^2)} = 0$. Therefore
+\begin{equation}\label{eq:T2-pair}
+  \langle y_s, T_2(g) \rangle = \langle P_{H_{\cU}} g, [K_s] \rangle_{L^2(I^2)} = \langle g, [K_s] \rangle_{L^2(I^2)} = \int_{I^2} g(z) K_s(z) \, d\lambda^{\otimes 2}(z)
+\end{equation}
+for every $g \in L^2(I^2)$ and every $s \ge 0$.
+
+\smallskip
+\noindent\textbf{Step~3 (Sublevel-set Radon--Nikod\'ym densities and unit-shell gluing).}
+For each integer $R \ge 0$, put $E_R = \{z \in I^2 : u(z) \le R\}$ and define the bounded linear operator $S_R : L^2(I^2) \to E$ by $S_R(g) = T_2(g \one_{E_R})$. For every $g \in L^2(I^2)$ and $s \ge 0$, since $|K_s(z)| \le u(z) \le R$ on~$E_R$, identity~\eqref{eq:T2-pair} implies
+\[
+  |\langle y_s, S_R(g) \rangle| = \left| \int_{E_R} g(z) K_s(z) \, d\lambda^{\otimes 2}(z) \right| \le R \int_{I^2} |g(z)| \, d\lambda^{\otimes 2}(z).
+\]
+Taking the supremum over $s \ge 0$ and using the $1$-norming property of $(y_s)_{s \ge 0}$ yields $\|S_R(g)\|_E \le R \int_{I^2} |g(z)| \, d\lambda^{\otimes 2}(z)$ for all $g \in L^2(I^2)$. By Lemma~\ref{lem:rnp-square}, there exists $W_R \in L^\infty(I^2; E)$ with $S_R(g) = \int_{I^2} g(z) W_R(z) \, d\lambda^{\otimes 2}(z)$ for all $g \in L^2(I^2)$. Testing $g = \one_A$ over all measurable sets $A \subseteq I^2$ and commuting $y_s$ with the Bochner integral shows
+\[
+  \int_A \langle y_s, W_R(z) \rangle \, d\lambda^{\otimes 2}(z) = \langle y_s, S_R(\one_A) \rangle = \int_A K_s(z) \one_{E_R}(z) \, d\lambda^{\otimes 2}(z),
+\]
+so $\langle y_s, W_R(z) \rangle = K_s(z) \one_{E_R}(z)$ for $\lambda^{\otimes 2}$-almost every $z \in I^2$.
+
+Partition $I^2$ into the disjoint measurable shells $A_m = \{z \in I^2 : \lfloor u(z) \rfloor = m\} = \{m \le u(z) < m + 1\}$ ($m \in \N$), each contained in $E_{m+1}$, and define
+\[
+  W_{\raw}(z) = W_{\lfloor u(z) \rfloor + 1}(z),
+  \qquad
+  W_0(x, y) = \frac{1}{2}\bigl(W_{\raw}(x, y) + W_{\raw}(y, x)\bigr).
+\]
+Then $W_0(x, y) = W_0(y, x)$ everywhere on~$I^2$. The finite partial sums $\sum_{m=0}^{M-1} \one_{A_m}(z) W_{m+1}(z)$ are $\lambda^{\otimes 2}$-strongly measurable and converge pointwise everywhere to $W_{\raw}(z)$, so both $W_{\raw}$ and~$W_0$ (as coordinate swap preserves $\lambda^{\otimes 2}$) are $\lambda^{\otimes 2}$-strongly measurable. For each $s \ge 0$, outside the countable union over $m \ge 0$ of the null sets $\{\langle y_s, W_{m+1} \rangle \ne K_s \one_{E_{m+1}}\}$, every $z \in A_m \subseteq E_{m+1}$ satisfies $\langle y_s, W_{\raw}(z) \rangle = K_s(z)$; by measure preservation of coordinate swap and symmetry of~$K_s$, we obtain $\langle y_s, W_0(z) \rangle = K_s(z)$ for $\lambda^{\otimes 2}$-almost every $z \in I^2$.
+
+Finally, outside the $\lambda^{\otimes 2}$-null union over all $s \ge 0$ of $\{\langle y_s, W_0 \rangle \ne K_s\}$, the $1$-norming property of $(y_s)_{s \ge 0}$ and Proposition~\ref{prop:kkls}(2) yield
+\[
+  \|W_0(z)\|_E = \sup_{s \ge 0} |\langle y_s, W_0(z) \rangle| = \sup_{s \ge 0} |K_s(z)| = u(z).
+\]
+By Proposition~\ref{prop:kkls}(3), $\int_{I^2} \|W_0(z)\|_E^p \, d\lambda^{\otimes 2}(z) = \int_{I^2} u(z)^p \, d\lambda^{\otimes 2}(z) \le C_p < \infty$ for every $p \in [1, \infty)$, so $W_0 \in \cW_{\Boch}(E)$.
+\end{proof}
+
+\subsection{Single-edge upgrade and proof of Theorem~\ref{thm:suff}}
+
+\begin{lemma}[Single-edge upgrade; cf.~{\cite[Lemma~4.2]{Otsuka2026}}]\label{lem:upgrade}
+Under the hypotheses and notation of Proposition~\ref{prop:patch}, suppose $E \subseteq X$ is a closed subspace with isometric inclusion $\iota : E \hookrightarrow X$, and set $W = \iota \circ W_0 \in \cW_{\Boch}(X)$. Then $\lim_{n \to \infty} t(F, \iota_* G_n) = t(F, W)$ for every $X^*$-decorated simple test graph~$F$, where $\iota_* G_n = (N_n, \iota \circ g_n)$.
+\end{lemma}
+
+\begin{proof}
+Replacing each edge label $\ell(e) \in X^*$ of $F = (k, E(F), \ell)$ by its restriction $\ell(e) \circ \iota \in E^*$ leaves both $t(F, \iota_* G_n)$ and $t(F, W)$ unchanged, while every $\eta \in E^*$ extends by Hahn--Banach to $\widetilde{\eta} \in X^*$ with $\widetilde{\eta} \circ \iota = \eta$. It therefore suffices to prove $\lim_{n \to \infty} t(F, G_n) = t(F, W_0)$ for every $E^*$-decorated simple test graph $F = (k, E(F), \ell)$ by induction on the cardinality $m = |B(F)|$ of
+\[
+  B(F) = \bigl\{ e \in E(F) : \ell(e) \notin \{y_r : r \ge 0\} \bigr\}.
+\]
+
+When $m = 0$, every edge $e \in E(F)$ admits $\rho(e) \in \N$ with $\ell(e) = y_{\rho(e)}$. By Proposition~\ref{prop:kkls}(5), $t(F, G_n) \to \int_{I^k} \prod_{e \in E(F)} K_{\rho(e)}(x_{e_1}, x_{e_2}) \, d\lambda^{\otimes k}(x)$. Since each ordered edge projection $x \mapsto (x_{e_1}, x_{e_2})$ from $(I^k, \lambda^{\otimes k})$ to $(I^2, \lambda^{\otimes 2})$ is measure-preserving and $\langle y_{\rho(e)}, W_0 \rangle = K_{\rho(e)}$ $\lambda^{\otimes 2}$-almost everywhere by Proposition~\ref{prop:patch}(2), the two integrands coincide $\lambda^{\otimes k}$-almost everywhere, giving $t(F, G_n) \to t(F, W_0)$.
+
+For the inductive step $m = m' + 1$, pick $e_0 = (a_0, b_0) \in B(F)$ and put $E' = E(F) \setminus \{e_0\}$. For each $\eta \in E^*$, let $F_\eta$ denote the simple test graph obtained from~$F$ by replacing the label at~$e_0$ with~$\eta$. Define
+\[
+  z_n = \frac{1}{N_n^k} \sum_{v : [k] \to [N_n]} \left( \prod_{e \in E'} \langle \ell(e), g_n(v(e_1), v(e_2)) \rangle \right) g_n(v(a_0), v(b_0)) \in E \qquad (n \ge 0).
+\]
+For every $\eta \in E^*$, we have $\langle \eta, z_n \rangle = t(F_\eta, G_n)$, which converges as $n \to \infty$, so weak sequential completeness of~$E$ yields $z_\infty \in E$ with $\lim_{n \to \infty} t(F_\eta, G_n) = \langle \eta, z_\infty \rangle$ for all $\eta \in E^*$. On the other hand, set $d = |E(F)| = |E'| + 1 \ge 1$ and form the Bochner integral
+\[
+  z_W = \int_{I^k} \left( \prod_{e \in E'} \langle \ell(e), W_0(x_{e_1}, x_{e_2}) \rangle \right) W_0(x_{a_0}, x_{b_0}) \, d\lambda^{\otimes k}(x) \in E,
+\]
+which is Bochner integrable because the integrand is $\lambda^{\otimes k}$-strongly measurable and has $E$-norm at most $\bigl(\prod_{e \in E'} \|\ell(e)\|_{E^*}\bigr) \frac{1}{d} \sum_{e \in E(F)} \|W_0(x_{e_1}, x_{e_2})\|_E^d$ with $W_0 \in L^d(I^2; E)$. Commuting $\eta \in E^*$ with the Bochner integral gives $\langle \eta, z_W \rangle = t(F_\eta, W_0)$. For every $r \ge 0$, we have $|B(F_{y_r})| = m'$, so the inductive hypothesis implies $\langle y_r, z_\infty \rangle = \lim_{n \to \infty} t(F_{y_r}, G_n) = t(F_{y_r}, W_0) = \langle y_r, z_W \rangle$. Because $(y_r)_{r \ge 0}$ is $1$-norming for~$E$, it follows that $\|z_\infty - z_W\|_E = \sup_{r \ge 0} |\langle y_r, z_\infty - z_W \rangle| = 0$, hence $z_\infty = z_W$. Evaluating at $\eta = \ell(e_0)$ (for which $F_\eta = F$) yields $\lim_{n \to \infty} t(F, G_n) = \langle \ell(e_0), z_\infty \rangle = \langle \ell(e_0), z_W \rangle = t(F, W_0)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:suff} and Corollary~\ref{cor:main}]
+Let $X$ be a weakly sequentially complete real Banach space with the Radon--Nikod\'ym property, and let $(G_n)_{n \ge 0}$, $G_n = (N_n, g_n)$, be a homomorphism-convergent sequence of $X$-decorated target graphs with $M_p(G_n) \le C_p < \infty$ for every $p \in [1, \infty)$. Let $E \subseteq X$ be the closed linear span of the countable set $\{g_n(i, j) : n \ge 0, \, i, j \in [N_n]\}$, with isometric inclusion $\iota : E \hookrightarrow X$. By Lemma~\ref{lem:heredity}, $E$ is a separable, weakly sequentially complete real Banach space with the Radon--Nikod\'ym property and admits a $1$-norming sequence $(y_r)_{r \ge 0}$ in~$B_{E^*}$. Viewing each $G_n$ as an $E$-decorated target graph (with unchanged moments $M_p(G_n) \le C_p$ and convergent densities against all $E^*$-decorated simple test graphs via Hahn--Banach extensions to~$X^*$), apply Propositions~\ref{prop:kkls} and~\ref{prop:patch} to obtain $W_0 \in \cW_{\Boch}(E)$, and define $W = \iota \circ W_0 : I^2 \to X$. Then $W \in \cW_{\Boch}(X)$, $W(I^2) \subseteq E$, inequality~\eqref{eq:moment-pres} holds for every $p \in [1, \infty)$ by Proposition~\ref{prop:patch}(3), and $\lim_{n \to \infty} t(F, G_n) = t(F, W)$ for every $X^*$-decorated simple test graph~$F$ by Lemma~\ref{lem:upgrade}. Thus $X$ has the graphon representation property. Corollary~\ref{cor:main} follows immediately.
+\end{proof}
+
+\section{Necessity of Weak Sequential Completeness and the Radon--Nikod\'ym Property}\label{sec:nec}
+
+To make our proof of Theorem~\ref{thm:iff} completely self-contained, we establish Theorem~\ref{thm:nec} following Otsuka \cite[Section~3]{Otsuka2026}---specifically, the single-vertex encoding of weakly Cauchy sequences and the dyadic half-sum graph construction \cite[Theorem~3.6]{Otsuka2026} for bounded operators $T : L^1(I) \to X$---completing the measurability step via an explicit $F_{\sigma\delta}$ covering in $[-M, M]^{\N}$ valid in every real Banach space.
+
+\begin{proof}[Proof of Theorem~\ref{thm:nec} \textup{(}following Otsuka {\cite[Section~3]{Otsuka2026}}\textup{)}]
+Assume that $X$ has the graphon representation property.
+
+\smallskip
+\noindent\textbf{Part~1 (Weak sequential completeness; \leandecl{wsc\_of\_represents}{6801}).}
+Let $(x_n)_{n \ge 0}$ be a weakly Cauchy sequence in~$X$. For each $\varphi \in X^*$, the scalar sequence $(\langle \varphi, x_n \rangle)_{n \ge 0}$ is bounded, so by the Banach--Steinhaus uniform boundedness principle applied to the evaluation functionals $\widehat{x}_n \in X^{**}$ there exists $B \ge 0$ with $\|x_n\|_X \le B$ for all $n \ge 0$. Let $G_n = (1, g_n)$ be the $1$-vertex target graph with $g_n(0, 0) = x_n$. Then $M_p(G_n) = \|x_n\|_X^p \le B^p$ for every $p \in [1, \infty)$, and for every $X^*$-decorated simple test graph $F = (k, E(F), \ell)$ we have $t(F, G_n) = \prod_{e \in E(F)} \langle \ell(e), x_n \rangle$, which converges as $n \to \infty$. By the graphon representation property, there exists $W \in \cW_{\Boch}(X)$ representing the limiting densities. Since $W \in L^1(I^2; X)$, the Bochner integral $x = \int_{I^2} W(z) \, d\lambda^{\otimes 2}(z)$ lies in~$X$. Testing any $\varphi \in X^*$ against the single-edge graph $K_2(\varphi)$ on~$[2]$ with $E = \{(0, 1)\}$ and $\ell(0, 1) = \varphi$ gives
+\[
+  \lim_{n \to \infty} \langle \varphi, x_n \rangle
+  = \lim_{n \to \infty} t\bigl(K_2(\varphi), G_n\bigr)
+  = \int_{I^2} \langle \varphi, W(z) \rangle \, d\lambda^{\otimes 2}(z)
+  = \langle \varphi, x \rangle.
+\]
+Thus $X$ is weakly sequentially complete.
+
+\smallskip
+\noindent\textbf{Part~2 (Radon--Nikod\'ym property; \leandecl{hasRNP\_of\_represents}{7581}).}
+Let $T : L^1(I) \to X$ be a bounded linear operator, set $M = \|T\| + 1 > 0$ (so $\|T\| \le M$), and let $E = \overline{\rng(T)} \subseteq X$, which is a closed separable subspace because $L^1(I)$ is separable.
+
+\emph{Step~2a (Bounded scalar Riesz densities; \leandecl{ex\_l1\_dens}{6993}).}
+For each $\varphi \in X^*$, composing $\varphi \circ T$ with the contractive inclusion $L^2(I) \hookrightarrow L^1(I)$ produces a continuous linear functional on $L^2(I)$, hence by the Riesz representation theorem an element $\widetilde{h}_\varphi \in L^2(I)$ with $\langle \varphi, T g \rangle = \int_I g(x) \widetilde{h}_\varphi(x) \, d\lambda(x)$ and $\bigl|\int_I g \widetilde{h}_\varphi \, d\lambda\bigr| \le \|\varphi\|_{X^*} M \|g\|_{L^1(I)}$ for all $g \in L^2(I)$. Testing $g = \pm \one_{\{\pm \widetilde{h}_\varphi > \|\varphi\|_{X^*} M + 1/(m+1)\}}$ for all $m \ge 0$ shows $|\widetilde{h}_\varphi| \le \|\varphi\|_{X^*} M$ almost everywhere. Clamping a Borel representative to $[-\|\varphi\|_{X^*} M, \|\varphi\|_{X^*} M]$ yields a Borel map $h_\varphi : I \to \R$ with $|h_\varphi(x)| \le \|\varphi\|_{X^*} M$ everywhere and, by density of $C(I)$ in $L^1(I)$,
+\[
+  \langle \varphi, T f \rangle = \int_I f(x) h_\varphi(x) \, d\lambda(x) \qquad \text{for all } f \in L^1(I).
+\]
+
+\emph{Step~2b (Dyadic half-sum target graphs and limiting graphon; \leandecl{ex\_rnp\_gr}{7309}).}
+For $n \ge 0$ and $i \in [2^n]$, write $D_{n, i} = [i 2^{-n}, (i + 1) 2^{-n}) \subseteq I$, set $b_{n, i} = 2^n T(\one_{D_{n, i}}) \in E$, and define $G_n = (2^n, g_n)$ by $g_n(i, j) = \frac{1}{2}(b_{n, i} + b_{n, j})$. Since $\|b_{n, i}\|_X \le 2^n M \lambda(D_{n, i}) = M$, we have $\|g_n(i, j)\|_X \le M$ and $M_p(G_n) \le M^p$ for all $n \ge 0$ and $p \in [1, \infty)$. For any Borel $h : I \to [-B, B]$, its dyadic conditional expectation $A_n h = \sum_{i \in [2^n]} \bigl(2^n \int_{D_{n, i}} h \, d\lambda\bigr) \one_{D_{n, i}}$ (\leandecl{rAvg}{7170}) satisfies $|A_n h| \le B$ everywhere and $\|A_n h - h\|_{L^1(I)} \to 0$ as $n \to \infty$ (as $A_n$ is an $L^1$-contraction and $A_n c \to c$ uniformly for every $c \in C(I)$). By Step~2a, $\langle \varphi, g_n(i, j) \rangle = \frac{1}{2}\bigl((A_n h_\varphi)(x_i) + (A_n h_\varphi)(x_j)\bigr)$ on $D_{n, i} \times D_{n, j}$, so telescoping the uniformly bounded edge factors yields, for every $X^*$-decorated simple test graph $F = (k, E(F), \ell)$,
+\begin{align*}
+  t(F, G_n)
+  &= \int_{I^k} \prod_{e = (a, b) \in E(F)} \frac{(A_n h_{\ell(e)})(x_a) + (A_n h_{\ell(e)})(x_b)}{2} \, d\lambda^{\otimes k}(x) \\
+  &\to \int_{I^k} \prod_{e = (a, b) \in E(F)} \frac{h_{\ell(e)}(x_a) + h_{\ell(e)}(x_b)}{2} \, d\lambda^{\otimes k}(x)
+\end{align*}
+as $n \to \infty$. By the graphon representation property, there exists $W \in \cW_{\Boch}(X)$ whose density $t(F, W)$ equals this limit for every~$F$.
+
+\emph{Step~2c (Reconstructed degree profile and joint moment identity).}
+Define the measurable degree profile
+\[
+  D(x) = 2 \int_I W(x, y) \, d\lambda(y) - T(\one) \qquad (x \in I).
+\]
+Since $W \in \bigcap_{1 \le p < \infty} L^p(I^2; X)$, Jensen's inequality gives $\int_I \|D(x)\|_X^m \, d\lambda(x) < \infty$ for every integer $m \ge 1$. For any $k \ge 0$ and $\varphi_1, \dots, \varphi_k \in X^*$, test against the simple $(k + 1)$-vertex star $S_k(\varphi_1, \dots, \varphi_k)$ with center~$0$ and edges $(0, s)$ labelled~$\varphi_s$ ($1 \le s \le k$). Writing $c_s = \langle \varphi_s, T(\one) \rangle = \int_I h_{\varphi_s}(y) \, d\lambda(y)$, Fubini's theorem equates $2^k t(S_k(\varphi_1, \dots, \varphi_k), W)$ to both
+\[
+  \int_I \prod_{s=1}^k \bigl(\langle \varphi_s, D(x) \rangle + c_s\bigr) \, d\lambda(x)
+  \qquad \text{and} \qquad
+  \int_I \prod_{s=1}^k \bigl(h_{\varphi_s}(x) + c_s\bigr) \, d\lambda(x).
+\]
+Expanding $\prod_{s=1}^k \langle \varphi_s, D(x) \rangle = \prod_{s=1}^k \bigl((\langle \varphi_s, D(x) \rangle + c_s) - c_s\bigr)$ over all subsets of $\{1, \dots, k\}$ cancels the constants~$c_s$ and yields the joint-moment identity
+\[
+  \int_I \prod_{s=1}^k \langle \varphi_s, D(x) \rangle \, d\lambda(x)
+  = \int_I \prod_{s=1}^k h_{\varphi_s}(x) \, d\lambda(x)
+  \qquad (\varphi_1, \dots, \varphi_k \in X^*).
+\]
+In particular, whenever $\varphi \in X^*$ vanishes on~$E$, we have $h_\varphi = 0$ almost everywhere, hence $\int_I \langle \varphi, D(x) \rangle^2 \, d\lambda(x) = 0$ and $\langle \varphi, D(x) \rangle = 0$ almost everywhere; by the separable quotient argument of Lemma~\ref{lem:heredity}(2), $D(x) \in E$ for $\lambda$-almost every $x \in I$.
+
+\emph{Step~2d (Equality of Borel laws on $[-M, M]^{\N}$ and $F_{\sigma\delta}$ density extraction; \leandecl{kbox\_cl\_eq}{6850}).}
+By Lemma~\ref{lem:heredity}(3), choose a $1$-norming sequence $(\psi^0_j)_{j \ge 0}$ in~$B_{E^*}$, and extend each $\psi^0_j$ by Hahn--Banach to $\psi_j \in X^*$ with $\|\psi_j\|_{X^*} = \|\psi^0_j\|_{E^*} \le 1$. Then $|h_{\psi_j}(x)| \le M$ everywhere, and for every $j \ge 0$ and integer $m \ge 1$ we have $\int_I \langle \psi_j, D(x) \rangle^{2m} \, d\lambda(x) = \int_I h_{\psi_j}(x)^{2m} \, d\lambda(x) \le M^{2m}$. For every $\delta > 0$, Markov's inequality gives
+\[
+  \lambda\bigl(\{x \in I : |\langle \psi_j, D(x) \rangle| \ge M + \delta\}\bigr)
+  \le \left(\frac{M}{M + \delta}\right)^{2m} \to 0 \qquad (m \to \infty),
+\]
+so $|\langle \psi_j, D(x) \rangle| \le M$ for $\lambda$-almost every $x \in I$.
+
+Equip the compact metrizable cube $K = [-M, M]^{\N}$ with the product topology and a compatible metric~$d_K$. The Borel maps $\mathbf{h}, \mathbf{q} : I \to K$ given by $\mathbf{h}(x)_j = h_{\psi_j}(x)$ and (after clamping to $[-M, M]$) $\mathbf{q}(x)_j = \langle \psi_j, D(x) \rangle$ almost everywhere share all finite mixed coordinate moments by Step~2c. By Stone--Weierstrass, $\int_I \Phi(\mathbf{q}(x)) \, d\lambda(x) = \int_I \Phi(\mathbf{h}(x)) \, d\lambda(x)$ for every $\Phi \in C(K)$. For every nonempty closed set $C \subseteq K$, dominated convergence applied to $\Phi_n(t) = \max\bigl(0, 1 - (n + 1) d_K(t, C)\bigr) \downarrow \one_C(t)$ yields $\lambda(\mathbf{q}^{-1}(C)) = \lambda(\mathbf{h}^{-1}(C))$ (and trivially for $C = \varnothing$).
+
+Fix a dense sequence $(z_m)_{m \ge 0}$ in~$E$, and for $m, k \in \N$ define the closed set
+\[
+  B_{m, k} = \bigcap_{j=0}^\infty \bigl\{ t \in K : |t_j - \langle \psi_j, z_m \rangle| \le 2^{-k} \bigr\}.
+\]
+For $\lambda$-almost every $x \in I$, we have $D(x) \in E$ and $\mathbf{q}(x)_j = \langle \psi_j, D(x) \rangle$ for all~$j$, so choosing~$m$ with $\|D(x) - z_m\|_E \le 2^{-k}$ puts $\mathbf{q}(x) \in B_{m, k}$. Hence for each $k \ge 0$ the closed finite unions $C_{N, k} = \bigcup_{m=0}^{N-1} B_{m, k}$ satisfy $\lambda(\mathbf{h}^{-1}(C_{N, k})) = \lambda(\mathbf{q}^{-1}(C_{N, k})) \uparrow 1$ as $N \to \infty$, so $\Omega_* = \bigcap_{k=0}^\infty \bigcup_{m=0}^\infty \mathbf{h}^{-1}(B_{m, k})$ has $\lambda(\Omega_*) = 1$. For each $k \ge 0$, set $g_k(x) = z_{m_k(x)}$ where $m_k(x) = \min\{m \in \N : \mathbf{h}(x) \in B_{m, k}\}$ whenever this set is nonempty, and $g_k(x) = 0$ otherwise. Each $g_k$ is countably valued with Borel fibers, hence $\lambda$-strongly measurable, and for all $x \in \Omega_*$ and $k, l \ge 0$,
+\begin{align*}
+  \|g_k(x) - g_l(x)\|_E
+  &= \sup_{j \ge 0} |\langle \psi_j, z_{m_k(x)} - z_{m_l(x)} \rangle| \\
+  &\le \sup_{j \ge 0} \bigl(|\langle \psi_j, z_{m_k(x)} \rangle - h_{\psi_j}(x)| + |h_{\psi_j}(x) - \langle \psi_j, z_{m_l(x)} \rangle|\bigr)
+   \le 2^{-k} + 2^{-l}.
+\end{align*}
+By completeness of~$E$, $(g_k(x))_{k \ge 0}$ converges for every $x \in \Omega_*$ to a limit $g_0(x) \in E$ (set $g_0(x) = 0$ for $x \notin \Omega_*$). Then $g_0 : I \to E$ is $\lambda$-strongly measurable, and letting $k \to \infty$ in $|\langle \psi_j, g_k(x) \rangle - h_{\psi_j}(x)| \le 2^{-k}$ gives $\langle \psi_j, g_0(x) \rangle = h_{\psi_j}(x)$ and $\|g_0(x)\|_E = \sup_{j \ge 0} |h_{\psi_j}(x)| \le M$ for every $x \in \Omega_*$. Putting $g = \iota \circ g_0 \in L^\infty(I; X)$, for every $f \in L^1(I)$ and every $j \ge 0$ we have
+\begin{align*}
+  \left\langle \psi^0_j, \int_I f(x) g_0(x) \, d\lambda(x) \right\rangle
+  &= \int_I f(x) \langle \psi_j, g_0(x) \rangle \, d\lambda(x)
+   = \int_I f(x) h_{\psi_j}(x) \, d\lambda(x) \\
+  &= \langle \psi_j, T f \rangle
+   = \langle \psi^0_j, T f \rangle.
+\end{align*}
+Since $(\psi^0_j)_{j \ge 0}$ separates points of~$E$ and $T f \in E$, we conclude that $T f = \int_I f(x) g(x) \, d\lambda(x)$ for every $f \in L^1(I)$. Thus $X$ has the Radon--Nikod\'ym property.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:iff}]
+Combine Theorem~\ref{thm:suff} and Theorem~\ref{thm:nec}.
+\end{proof}
+
+\section{Formal Verification in Lean~4}\label{sec:lean}
+
+All definitions, auxiliary lemmas, and main results of this paper---Theorems~\ref{thm:iff}, \ref{thm:suff}, and~\ref{thm:nec} together with Corollary~\ref{cor:main}---have been completely formalized and mechanically verified in Lean~4 in the single self-contained module \texttt{Arxiv260726687.lean} (8,294~lines, 156~top-level declarations) over twelve imports from Mathlib~\cite{Mathlib2020}, accompanied by the concise statement module \texttt{Challenge.lean} (110~lines) and verified with \texttt{comparator}. There are zero \texttt{sorry} placeholders, zero \texttt{decide} or \texttt{native\_decide} calls, zero \texttt{maxHeartbeats} overrides, and zero nonstandard axioms: every exported theorem is universe-polymorphic over an arbitrary real Banach space \texttt{X : Type u} and depends solely on Lean's three standard foundational axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+
+Within the namespace \texttt{Arxiv260726687}, $(I, \lambda)$, $(I^2, \lambda^{\otimes 2})$, and $(I^k, \lambda^{\otimes k})$ are modeled by \texttt{unitInterval} and its finite products equipped with \texttt{MeasureTheory.volume}. Table~\ref{tab:public} lists all fourteen public declarations and their exact line numbers, and Table~\ref{tab:sections} summarizes the module layout of \texttt{Arxiv260726687.lean}.
+
+\begin{table}[ht]
+\centering
+\caption{Public declarations in \texttt{Arxiv260726687.lean} (namespace \texttt{Arxiv260726687}).}\label{tab:public}
+\small
+\begin{tabular}{@{}llrl@{}}
+\toprule
+Paper reference & Lean~4 declaration & Line & Role \\
+\midrule
+Definition~\ref{def:graphs}(1) & \texttt{Target} & 67 & Finite symmetric $X$-decorated graph \\
+Definition~\ref{def:graphs}(2) & \texttt{Test} & 73 & Simple ordered $X^*$-decorated graph \\
+Definition~\ref{def:graphs}(3) & \texttt{density} & 84 & Target homomorphism density $t(F, G)$ \\
+Definition~\ref{def:graphs}(4) & \texttt{moment} & 89 & Moment $M_p(G)$ \\
+Definition~\ref{def:grp}(1) & \texttt{graphonDensity} & 93 & Graphon density $t(F, W)$ \\
+Definition~\ref{def:grp}(1) & \texttt{IsGraphon} & 97 & Symmetric $L^{\infty-}$ Bochner graphon \\
+Definition~\ref{def:grp}(2) & \texttt{Represents} & 102 & Graphon representation property \\
+Definition~\ref{def:wsc-rnp}(1) & \texttt{WeaklySeqComplete} & 109 & Weak sequential completeness \\
+Definition~\ref{def:wsc-rnp}(2) & \texttt{HasRNP} & 115 & Radon--Nikod\'ym property on $L^1(I)$ \\
+Theorem~\ref{thm:suff} & \texttt{represents\_of\_wsc\_of\_hasRNP} & 6140 & General sufficiency \\
+Theorem~\ref{thm:nec} (Part~1) & \texttt{wsc\_of\_represents} & 6801 & Necessity of WSC \cite{Otsuka2026} \\
+Theorem~\ref{thm:nec} (Part~2) & \texttt{hasRNP\_of\_represents} & 7581 & Necessity of RNP \cite{Otsuka2026} \\
+Theorem~\ref{thm:iff} & \texttt{represents\_iff} & 8242 & Full characterization \\
+Corollary~\ref{cor:main} & \texttt{arxiv\_2607\_26687} & 8251 & Negative answer to \cite[Remark~4.6]{Otsuka2026} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Section-by-section inventory of \texttt{Arxiv260726687.lean} (8,294~lines, 156~declarations).}\label{tab:sections}
+\small
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+Lines & Count & Decls & Contents \\
+\midrule
+62--122 & 61 & 9 & Public definitions (Definitions~\ref{def:graphs}--\ref{def:wsc-rnp}) \\
+123--1457 & 1,335 & 69 & Measure spaces, bit-interleaving, WSC/RNP heredity (Section~\ref{sec:sep}) \\
+1458--4249 & 2,792 & 25 & Simultaneous Frieze--Kannan and scalar limit kernels (Section~\ref{sec:fk}) \\
+4250--5381 & 1,132 & 23 & Real Hilbert--Schmidt odd-path approximation (Section~\ref{sec:hs}) \\
+5382--6797 & 1,416 & 19 & Odd cycles, theta graphs, RNP patching, sufficiency (Section~\ref{sec:suff}) \\
+6798--8258 & 1,461 & 11 & Necessity of WSC and RNP, main equivalence (Section~\ref{sec:nec}) \\
+8259--8294 & 36 & 0 & Kernel axiom checks (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{99}
+
+\bibitem{BCCZ2019}
+C.~Borgs, J.~T. Chayes, H.~Cohn, and Y.~Zhao, \emph{An $L^p$ theory of sparse graph convergence~I: Limits, sparse random graph models, and power law distributions}, Trans. Amer. Math. Soc. \textbf{372} (2019), no.~5, 3019--3062, \texttt{doi:10.1090/tran/7543}.
+
+\bibitem{BCL2010}
+C.~Borgs, J.~Chayes, and L.~Lov\'asz, \emph{Moments of two-variable functions and the uniqueness of graph limits}, Geom. Funct. Anal. \textbf{19} (2010), no.~6, 1597--1619, \texttt{doi:10.1007/s00039-010-0044-0}.
+
+\bibitem{BCLSV2008}
+C.~Borgs, J.~T. Chayes, L.~Lov\'asz, V.~T. S\'os, and K.~Vesztergombi, \emph{Convergent sequences of dense graphs~I: Subgraph frequencies, metric properties and testing}, Adv. Math. \textbf{219} (2008), no.~6, 1801--1851, \texttt{doi:10.1016/j.aim.2008.07.008}.
+
+\bibitem{BD1980}
+J.~Bourgain and F.~Delbaen, \emph{A class of special $\cL_\infty$ spaces}, Acta Math. \textbf{145} (1980), 155--176, \texttt{doi:\allowbreak 10.1007/\allowbreak BF02414188}.
+
+\bibitem{DU1977}
+J.~Diestel and J.~J. Uhl, Jr., \emph{Vector Measures}, Mathematical Surveys, no.~15, American Mathematical Society, Providence, RI, 1977, \texttt{doi:10.1090/surv/015}.
+
+\bibitem{FK1999}
+A.~Frieze and R.~Kannan, \emph{Quick approximation to matrices and applications}, Combinatorica \textbf{19} (1999), no.~2, 175--220, \texttt{doi:10.1007/s004930050052}.
+
+\bibitem{KKLS2022}
+D.~Kunszenti-Kov\'acs, L.~Lov\'asz, and B.~Szegedy, \emph{Multigraph limits, unbounded kernels, and Banach space decorated graphs}, J. Funct. Anal. \textbf{282} (2022), no.~2, Paper No.~109284, \texttt{doi:10.1016/j.jfa.2021.109284}.
+
+\bibitem{Lovasz2012}
+L.~Lov\'asz, \emph{Large Networks and Graph Limits}, American Mathematical Society Colloquium Publications, vol.~60, American Mathematical Society, Providence, RI, 2012, \texttt{doi:10.1090/coll/060}.
+
+\bibitem{LS2006}
+L.~Lov\'asz and B.~Szegedy, \emph{Limits of dense graph sequences}, J. Combin. Theory Ser.~B \textbf{96} (2006), no.~6, 933--957, \texttt{doi:10.1016/j.jctb.2006.05.002}.
+
+\bibitem{MO1980}
+P.~W. McCartney and R.~C. O'Brien, \emph{A separable Banach space with the Radon--Nikod\'ym property that is not isomorphic to a subspace of a separable dual}, Proc. Amer. Math. Soc. \textbf{78} (1980), no.~1, 40--42, \texttt{doi:10.1090/S0002-9939-1980-0548080-4}.
+
+\bibitem{Mathlib2020}
+The mathlib Community, \emph{The Lean mathematical library}, Proceedings of the 9th ACM SIGPLAN International Conference on Certified Programs and Proofs (CPP~2020), Association for Computing Machinery, New York, 2020, pp.~367--381, \texttt{doi:10.1145/3372885.3373824}.
+
+\bibitem{Otsuka2026}
+M.~Otsuka, \emph{Banach-valued graph limits: Graphon representability and Banach-space structure}, preprint (submitted July~29, 2026), \texttt{arXiv:2607.26687v1}.
+
+\bibitem{Pisier2016}
+G.~Pisier, \emph{Martingales in Banach Spaces}, Cambridge Studies in Advanced Mathematics, vol.~155, Cambridge University Press, Cambridge, 2016, \texttt{doi:10.1017/CBO9781316480588}.
+
+\bibitem{Talagrand1981}
+M.~Talagrand, \emph{Dual Banach lattices and Banach lattices with the Radon--Nikod\'ym property}, Israel J. Math. \textbf{38} (1981), no.~1--2, 46--50, \texttt{doi:10.1007/BF02761847}.
+
+\end{thebibliography}
+
+\end{document}

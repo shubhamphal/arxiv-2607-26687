@@ -1,0 +1,17 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Arxiv260726687.arxiv_2607_26687",
+    "Arxiv260726687.represents_iff",
+    "Arxiv260726687.represents_of_wsc_of_hasRNP",
+    "Arxiv260726687.wsc_of_represents",
+    "Arxiv260726687.hasRNP_of_represents"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}
